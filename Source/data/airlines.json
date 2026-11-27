@@ -1,0 +1,14 @@
+[
+    {
+        "id": "A",
+        "name": "Airline A",
+        "code": "A",
+        "color": "#3685ff"
+    },
+    {
+        "id": "B",
+        "name": "Airline B",
+        "code": "B",
+        "color": "#9b73ed"
+    }
+]

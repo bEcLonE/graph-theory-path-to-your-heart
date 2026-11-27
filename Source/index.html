@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlightPath · Dijkstra Visualizer</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="css/style.css">
+<script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<header class="top"><div class="shell bar">
+<a class="brand" href="#home"><span>✈</span> FlightPath</a>
+<nav aria-label="Điều hướng">
+<a href="#home">Trang chủ</a><a href="#search">Tìm chuyến bay</a><a href="#simulation">Mô phỏng Dijkstra</a><a href="#data">Quản lý dữ liệu</a><a href="#experiment">Thực nghiệm</a>
+</nav></div></header>
+<main class="shell">
+<p id="status" role="status">Đang tải dữ liệu…</p>
+<section id="home">
+<div class="hero">
+<div class="hero-copy"><p class="eyebrow">ĐỒ ÁN LÝ THUYẾT ĐỒ THỊ</p><h1>Tìm đường bay.<br><em>Tối ưu chi phí.</em></h1><p>Mô phỏng thuật toán Dijkstra để tìm chuyến bay rẻ nhất giữa các thành phố lớn trên thế giới.</p><div class="actions"><a class="button" href="#search">Tìm chuyến bay</a><a class="button secondary" href="#simulation">Trải nghiệm mô phỏng</a></div></div>
+<div class="hero-art">
+<svg viewBox="0 0 480 340" role="img" aria-label="Minh họa mạng đường bay giữa năm sân bay">
+<defs><pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#295073" stroke-width="1"/></pattern><radialGradient id="glow"><stop stop-color="#22588a"/><stop offset="1" stop-color="#0b2341"/></radialGradient></defs>
+<circle cx="240" cy="170" r="147" fill="url(#glow)" stroke="#30597c"/><circle cx="240" cy="170" r="147" fill="url(#grid)"/>
+<g fill="none" stroke="#5387b4" opacity=".7"><ellipse cx="240" cy="170" rx="82" ry="147"/><path d="M93 170h294M113 98h254M113 242h254"/></g>
+<g fill="none" stroke-width="2"><path d="M124 192Q200 75 350 100M124 192Q205 176 213 268M183 135Q240 62 350 100M213 268Q333 235 350 100" stroke="#5488bc" stroke-dasharray="5 6"/><path d="M124 192Q133 150 183 135Q220 73 277 125Q300 83 350 100" stroke="#52efba" stroke-width="3"/></g>
+<g fill="#52efba" stroke="#c8ffec" stroke-width="2"><circle cx="124" cy="192" r="5"/><circle cx="183" cy="135" r="5"/><circle cx="277" cy="125" r="5"/><circle cx="350" cy="100" r="5"/><circle cx="213" cy="268" r="5" fill="#8db4e9"/></g>
+<g fill="#edf6ff" font-size="13" font-weight="700" font-family="monospace"><text x="96" y="216">SGN</text><text x="158" y="121">BKK</text><text x="262" y="151">ICN</text><text x="356" y="87">HND</text><text x="222" y="289">SIN</text></g></svg>
+<p>Mạng đường bay minh họa</p></div>
+</div>
+<div id="stats" class="stats"></div>
+<div class="intro"><article class="panel"><h2>Thuật toán Dijkstra</h2><p>Chốt thành phố có chi phí tạm thời nhỏ nhất, rồi xét các chuyến bay xuất phát từ đó để cập nhật hành trình.</p></article><article class="panel"><h2>Mô hình mạng đường bay</h2><p>Thành phố là đỉnh. Mỗi chuyến bay một chiều là một cạnh, với giá vé VND làm trọng số.</p></article></div>
+<p class="muted">Bộ dữ liệu mặc định dùng giá vé giả lập cho đồ án. Kết quả chỉ áp dụng cho dữ liệu đang sử dụng.</p>
+</section>
+<section id="search" hidden><h1>Tìm chuyến bay</h1><div class="dashboard"><form id="query" class="panel">
+<h2>Thiết lập hành trình</h2>
+<label>Thành phố khởi hành<select id="start" required></select></label>
+<label>Thành phố đến<select id="end" required></select></label>
+<fieldset><legend>Hãng hàng không</legend><div id="airline-filters"></div></fieldset>
+<button>Tìm hành trình rẻ nhất</button></form>
+<div class="panel map-card"><div class="heading"><h2>Mạng đường bay</h2><label class="check"><input id="show-network" type="checkbox" checked> Hiện mạng lưới</label></div><div id="map" aria-label="Bản đồ đường bay"></div><p id="map-status" class="muted"></p><div class="legend"><span class="blue">● Điểm đi</span><span class="purple">● Điểm đến</span><span class="green">● Hành trình tối ưu</span><span class="muted">━ Tuyến thông thường</span></div></div>
+</div><div id="result" class="panel" aria-live="polite">Chọn điểm đi, điểm đến và hãng để tìm hành trình.</div></section>
+<section id="simulation" hidden><h1>Mô phỏng Dijkstra</h1><div class="panel"><p id="sim-query"></p><a href="#search">Đổi điểm đi, điểm đến hoặc hãng</a><div id="sim-controls" class="actions">
+<button data-action="start">Bắt đầu</button><button data-action="play">Tự động phát</button><button data-action="pause">Tạm dừng</button><button data-action="first">Về đầu</button><button data-action="back">Lùi</button><button data-action="next">Tiến</button><button data-action="last">Về cuối</button><label>Tốc độ <select id="speed"><option value="2000">Chậm</option><option value="1000" selected>Vừa</option><option value="350">Nhanh</option></select></label></div><p id="sim-step" role="status"></p></div>
+<div class="panel"><h2>Đồ thị đường bay</h2><div class="legend"><span class="muted">● Chưa chốt</span><span class="orange">● Đang xét</span><span class="blue">● Đã chốt</span><span class="purple">━ Cạnh được xét</span><span class="green">━ Hành trình tối ưu</span></div><div id="sim-graph"></div></div>
+<div class="intro sim-detail"><div class="panel"><h2>Bảng trạng thái</h2><div id="sim-table" class="scroll"></div></div><div class="panel"><h2>Nhật ký giải thích</h2><div id="sim-log" class="scroll"></div></div></div><div id="sim-result" class="panel" hidden></div></section>
+<section id="data" hidden><h1>Quản lý dữ liệu</h1><div class="panel">
+<div id="data-tabs" class="actions"><button data-type="cities">Thành phố</button><button data-type="airlines">Hãng hàng không</button><button data-type="flights">Chuyến bay</button></div>
+<div class="actions toolbar"><label>Tìm kiếm<input id="data-search" type="search"></label><label id="filter-one-label"><span></span><select id="filter-one"></select></label><label id="filter-two-label"><span></span><select id="filter-two"></select></label><label id="sort-label">Giá vé<select id="sort-price"><option value="">Theo thứ tự dữ liệu</option><option value="1">Thấp đến cao</option><option value="-1">Cao đến thấp</option></select></label></div>
+<div class="actions"><button id="new-record">Thêm bản ghi</button><button id="export-data" class="secondary">Xuất JSON</button><a id="download-template" download>Tải CSV mẫu</a><button id="reset-data" class="secondary">Khôi phục mặc định</button></div>
+<div id="data-table" class="table-wrap"></div><div class="actions"><button id="data-prev" class="secondary">Trang trước</button><span id="data-page"></span><button id="data-next" class="secondary">Trang sau</button></div></div>
+<form id="import-form" class="panel"><h2>Nhập dữ liệu</h2><p>Nhập vào tab đang chọn. Tệp có lỗi sẽ không thay đổi dữ liệu hiện tại.</p><div class="actions"><label>Tệp JSON hoặc CSV UTF-8<input id="import-file" type="file" accept=".json,.csv" required></label><label>Chế độ<select id="import-mode"><option value="append">Thêm bản ghi</option><option value="replace">Thay thế danh sách</option></select></label><button>Nhập tệp</button></div><div id="import-report" role="status"></div></form>
+<dialog id="editor"><form id="edit-form"><h2 id="editor-title"></h2><div id="editor-fields" class="form-grid"></div><p id="edit-error" role="alert"></p><div class="actions"><button>Lưu bản ghi</button><button id="close-editor" type="button" class="secondary">Đóng</button></div></form></dialog></section>
+<section id="experiment" hidden><h1>Thực nghiệm</h1><div class="panel"><h2>So sánh hai hãng</h2><p id="exp-query"></p><a href="#search">Đổi điểm đi và điểm đến</a><form id="compare" class="actions"><label>Hãng thứ nhất<select id="compare-a"></select></label><label>Hãng thứ hai<select id="compare-b"></select></label><button>So sánh</button></form><div id="compare-result" class="table-wrap" aria-live="polite"></div></div>
+<form id="scenario" class="panel"><h2>Thay đổi một chuyến bay</h2><p>Kịch bản sử dụng bản sao của dữ liệu hiện tại và các hãng đã chọn khi tìm kiếm.</p><div class="actions"><label>Chuyến bay<select id="scenario-flight"></select></label><label>Kịch bản<select id="scenario-type"><option value="price">Thay giá vé</option><option value="cancel">Tạm ngừng chuyến bay</option></select></label><label id="scenario-price-label">Giá mới (VND)<input id="scenario-price" inputmode="numeric" required></label><button>Chạy thực nghiệm</button><button id="reset-scenario" type="button" class="secondary">Khôi phục kịch bản</button></div><div id="scenario-result" class="table-wrap" aria-live="polite"></div></form></section>
+</main>
+<footer class="shell">FlightPath · Dijkstra Visualizer</footer>
+</body></html>

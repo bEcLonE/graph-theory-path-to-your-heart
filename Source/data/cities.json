@@ -1,0 +1,52 @@
+[
+    {
+        "id": "SGN",
+        "name": "TP. Hồ Chí Minh",
+        "country": "Việt Nam",
+        "continent": "Châu Á",
+        "airportCode": "SGN",
+        "airportName": "Tân Sơn Nhất",
+        "latitude": 10.8188,
+        "longitude": 106.652
+    },
+    {
+        "id": "SIN",
+        "name": "Singapore",
+        "country": "Singapore",
+        "continent": "Châu Á",
+        "airportCode": "SIN",
+        "airportName": "Changi",
+        "latitude": 1.3644,
+        "longitude": 103.9915
+    },
+    {
+        "id": "BKK",
+        "name": "Bangkok",
+        "country": "Thái Lan",
+        "continent": "Châu Á",
+        "airportCode": "BKK",
+        "airportName": "Suvarnabhumi",
+        "latitude": 13.6858,
+        "longitude": 100.7489
+    },
+    {
+        "id": "ICN",
+        "name": "Seoul",
+        "country": "Hàn Quốc",
+        "continent": "Châu Á",
+        "airportCode": "ICN",
+        "airportName": "Incheon",
+        "latitude": 37.4691,
+        "longitude": 126.451
+    },
+    {
+        "id": "HND",
+        "name": "Tokyo",
+        "country": "Nhật Bản",
+        "continent": "Châu Á",
+        "airportCode": "HND",
+        "airportName": "Haneda",
+        "latitude": 35.5523,
+        "longitude": 139.78
+    }
+]

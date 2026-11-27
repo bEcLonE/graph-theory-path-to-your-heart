@@ -1,0 +1,3 @@
+﻿id,from,to,airlineId,flightNumber,price,departureDate,collectedAt,source,active
+F001,SGN,SIN,A,,2500000,,,Dữ liệu giả lập,true
+F002,SGN,SIN,B,,1800000,,,Dữ liệu giả lập,true

@@ -1,0 +1,122 @@
+[
+    {
+        "id": "F001",
+        "from": "SGN",
+        "to": "SIN",
+        "airlineId": "A",
+        "flightNumber": "",
+        "price": 2500000,
+        "departureDate": "",
+        "collectedAt": "",
+        "source": "Dữ liệu giả lập",
+        "active": true
+    },
+    {
+        "id": "F002",
+        "from": "SGN",
+        "to": "SIN",
+        "airlineId": "B",
+        "flightNumber": "",
+        "price": 1800000,
+        "departureDate": "",
+        "collectedAt": "",
+        "source": "Dữ liệu giả lập",
+        "active": true
+    },
+    {
+        "id": "F003",
+        "from": "SGN",
+        "to": "HND",
+        "airlineId": "A",
+        "flightNumber": "",
+        "price": 8000000,
+        "departureDate": "",
+        "collectedAt": "",
+        "source": "Dữ liệu giả lập",
+        "active": true
+    },
+    {
+        "id": "F004",
+        "from": "SIN",
+        "to": "HND",
+        "airlineId": "A",
+        "flightNumber": "",
+        "price": 4000000,
+        "departureDate": "",
+        "collectedAt": "",
+        "source": "Dữ liệu giả lập",
+        "active": true
+    },
+    {
+        "id": "F005",
+        "from": "SGN",
+        "to": "BKK",
+        "airlineId": "A",
+        "flightNumber": "",
+        "price": 2000000,
+        "departureDate": "",
+        "collectedAt": "",
+        "source": "Dữ liệu giả lập",
+        "active": true
+    },
+    {
+        "id": "F006",
+        "from": "BKK",
+        "to": "ICN",
+        "airlineId": "B",
+        "flightNumber": "",
+        "price": 2200000,
+        "departureDate": "",
+        "collectedAt": "",
+        "source": "Dữ liệu giả lập",
+        "active": true
+    },
+    {
+        "id": "F007",
+        "from": "ICN",
+        "to": "HND",
+        "airlineId": "A",
+        "flightNumber": "",
+        "price": 1200000,
+        "departureDate": "",
+        "collectedAt": "",
+        "source": "Dữ liệu giả lập",
+        "active": true
+    },
+    {
+        "id": "F008",
+        "from": "SIN",
+        "to": "ICN",
+        "airlineId": "B",
+        "flightNumber": "",
+        "price": 3800000,
+        "departureDate": "",
+        "collectedAt": "",
+        "source": "Dữ liệu giả lập",
+        "active": true
+    },
+    {
+        "id": "F009",
+        "from": "HND",
+        "to": "SGN",
+        "airlineId": "B",
+        "flightNumber": "",
+        "price": 6900000,
+        "departureDate": "",
+        "collectedAt": "",
+        "source": "Dữ liệu giả lập",
+        "active": true
+    },
+    {
+        "id": "F010",
+        "from": "BKK",
+        "to": "HND",
+        "airlineId": "A",
+        "flightNumber": "",
+        "price": 5200000,
+        "departureDate": "",
+        "collectedAt": "",
+        "source": "Dữ liệu giả lập",
+        "active": true
+    }
+]
