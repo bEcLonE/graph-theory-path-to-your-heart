@@ -175,7 +175,7 @@ select,#swap { background:#faf2eb; border-color:var(--border); }
 
 .hero-art:not([hidden]) { animation:scene-in .32s ease-out both; }
 .hero-art .airport { mix-blend-mode:normal; mask-image:none; }
-.route-view { min-width:0; padding:0; margin:14px 0 10px; }
+.route-view { min-width:0; padding:0; margin:0; }
 .route-view .dialog-header { padding:14px; flex-wrap:wrap; }
 .route-view .dialog-header h2 { font-size:clamp(19px,2.4vw,28px); }
 .route-view .dialog-content { padding:14px; }
