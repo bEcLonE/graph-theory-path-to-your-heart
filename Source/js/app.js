@@ -12,6 +12,10 @@ async function apiJson(url, options = {}) {
         headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
         ...options
     });
+    const contentType = resp.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+        throw new Error('Không kết nối được máy chủ C++. Hãy chạy tệp Source/PathToYourHeart.exe để mở ứng dụng.');
+    }
     const payload = await resp.json();
     if (!resp.ok || payload.ok === false) {
         throw new Error(payload.error || 'Lỗi kết nối máy chủ C++.');
