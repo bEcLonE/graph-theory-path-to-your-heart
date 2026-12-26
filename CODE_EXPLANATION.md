@@ -24,20 +24,20 @@ Vòng quét có thời gian O(V²), tổng duyệt cạnh O(E), bộ nhớ phụ
 
 | Tệp | Vai trò |
 |---|---|
-| index.html, style.css | Năm khu vực giao diện, bố cục và điều khiển |
+| index.html, style.css | Một màn hình gồm tìm kiếm, đồ thị và kết quả |
 | data.js | Đọc JSON, phân tích CSV, chuẩn hóa, kiểm tra tham chiếu, đọc và lưu LocalStorage |
 | graph.js | Danh sách kề và so sánh chuyến thẳng |
 | dijkstra.js | Tính chi phí, sinh trạng thái, truy vết |
-| map.js | Leaflet, điểm sân bay, nhóm tuyến và tô hành trình |
-| simulation.js | Bộ phát bước và đồ thị SVG |
-| app.js | Gắn sự kiện, tìm kiếm, CRUD, nhập xuất và thực nghiệm |
+| map.js | Đồ thị SVG, nhóm tuyến theo cặp sân bay, xem giá và tô hành trình |
+| simulation.js | Bộ phát và điều hướng qua các bước đã ghi |
+| app.js | Kiểm tra điểm đi, điểm đến, tìm kiếm và hiển thị kết quả |
 | tests/test.js | Kiểm thử và đo thời gian |
 
 `app.js` đọc dữ liệu đã lưu hoặc dùng ba tệp JSON. Khi nhập, hệ thống tạo danh sách dự kiến, kiểm tra toàn bộ rồi lưu nguyên bộ vào một khóa. Xóa thành phố hoặc hãng đang được tham chiếu bị chặn. Khi dữ liệu hoặc tham số tìm kiếm đổi, giao diện xóa kết quả cũ và dừng bộ phát. Bản đồ nhóm đường theo cặp sân bay chỉ ở tầng hiển thị.
 
-### Ví dụ chạy tay từ dữ liệu mặc định
+### Ví dụ chạy tay trên nhóm năm sân bay châu Á
 
-Giá trong các bảng tính theo triệu VND. Mỗi cạnh ghi dạng ID / hãng / giá.
+Ví dụ chạy tay dùng 10 chuyến giả lập của phiên bản trước. Giá trong các bảng tính theo triệu VND. Mỗi cạnh ghi dạng ID / hãng / giá.
 
 | Đỉnh | Danh sách kề và các chuyến bay |
 |---|---|
@@ -84,9 +84,9 @@ SGN xét hai cạnh SIN và cập nhật lần thứ hai nhờ F002. SIN thử m
 22. **Vì sao cần sao chép các bảng?** Mỗi bước phải giữ trạng thái riêng để tiến lùi đúng.
 23. **Giá bay thẳng tìm thế nào?** Quét cạnh tới đích trong danh sách kề của nguồn và lấy giá nhỏ nhất.
 24. **Nhập CSV có lỗi ảnh hưởng gì?** Dữ liệu được kiểm tra trước khi lưu, nên bản hiện tại vẫn sử dụng được.
-25. **Dữ liệu được khôi phục thế nào?** Đọc LocalStorage đã kiểm tra hoặc lấy JSON mặc định.
-26. **Kịch bản giữ nguyên dữ liệu bằng cách nào?** Tạo mảng và đối tượng bản ghi mới rồi chỉ chạy tìm đường trên bản sao.
-27. **Bản đồ mất kết nối thì sao?** Leaflet và các ô nền tách khỏi thuật toán, nơi đồ thị vẫn lấy từ JSON hoặc LocalStorage.
+25. **Dữ liệu được khôi phục thế nào?** Màn hình chính đọc ba tệp JSON đã được kiểm tra.
+26. **Ma trận Excel được chuyển thế nào?** Hàng là điểm đi, cột là điểm đến. Mỗi ô giá ngoài đường chéo tạo một cạnh riêng theo hãng.
+27. **Bản đồ mất kết nối thì sao?** Đồ thị SVG dựng từ tọa độ và dữ liệu JSON có sẵn trong dự án.
 28. **Vì sao số ghi bước tăng nhanh?** Mỗi vòng chốt sao chép ba bảng cho toàn bộ V đỉnh, cộng nhật ký cho từng cạnh xét.
 29. **Số lần quá cảnh tính ra sao?** Lấy số chặng trừ một và chặn dưới ở 0.
 30. **Điều kiện để chuyển kết quả sang thực tế?** Cần thêm dữ liệu xác minh được và kiểm tra lịch nối chuyến, visa, hành lý cùng ràng buộc của hành khách.

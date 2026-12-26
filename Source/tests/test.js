@@ -1,90 +1,94 @@
-import { createPlayback } from '../js/simulation.js';
-import { buildGraph, getDirectFlight } from '../js/graph.js';
-import { dijkstra, reconstructPath } from '../js/dijkstra.js';
-import { parsePrice, parseImport, inspectRows, loadSaved, saveData } from '../js/data.js';
+// Chạy: node Source/tests/test.js (Node.js 22+).
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { buildGraph } from '../js/graph.js';
+import { dijkstra } from '../js/dijkstra.js';
+import { previewExcel } from '../js/excel.js';
+import XLSX from '../vendor/xlsx.full.min.js';
 
-const cities = ['S','A','B','T','I'].map(id => ({
-    id, name:id, country:'VN', continent:'Asia', airportCode:id, airportName:id, latitude:0, longitude:0
-}));
-const airlines = ['X','Y'].map(id => ({id, name:id, code:id, color:'#123456'}));
-const edges = [
-    ['S','T',9,'X'], ['S','A',4,'X'], ['S','A',2,'Y'], ['A','B',2,'Y'],
-    ['B','T',2,'X'], ['A','T',7,'X'], ['T','S',12,'Y'], ['B','S',1,'X']
-].map(([from,to,price,airlineId],i) => ({id:String(i), from,to,price,airlineId,active:true}));
-function run(flights = edges, start = 'S', end = 'T', selected = ['X','Y']) {
-    const graph = buildGraph(cities, flights, selected);
-    const result = dijkstra(graph, start, end, true);
-    return {...result, path: reconstructPath(result.prev, result.prevFlight, start, end), graph};
+const cities = ['S','A','B','T','I'].map(id=>({id}));
+const flights = [
+    ['S','T',9],['S','A',4],['S','A',2],['A','B',2],
+    ['B','T',2],['A','T',7],['T','S',12],['B','S',1]
+].map(([from,to,price],i)=>({id:String(i),from,to,price,active:true}));
+const g=buildGraph(cities,flights);
+assert.deepEqual(g.w[0],[0,2,Infinity,9,Infinity]);
+assert.equal(g.ticket[0][1].id,'2');
+assert.equal(g.w[3][0],12);
+assert.deepEqual(dijkstra(g.w,0,3).path,[0,1,2,3]);
+assert.equal(dijkstra(g.w,0,3).total,6);
+assert.equal(dijkstra(g.w,4,3).total,Infinity);
+assert.deepEqual(dijkstra(g.w,4,3).path,[]);
+assert.deepEqual(dijkstra(g.w,0,0).path,[0]);
+assert.equal(dijkstra(g.w,0,0).total,0);
+assert.equal(dijkstra(g.w,3,0).total,12);
+const modified=flights.map(f=>f.id==='2'?{...f,price:0}:f);
+assert.equal(dijkstra(buildGraph(cities,modified).w,0,3).total,4);
+const inactive=flights.map(f=>f.id==='2'?{...f,active:false}:f);
+assert.equal(dijkstra(buildGraph(cities,inactive).w,0,3).total,8);
+const negative=[...flights,{from:'S',to:'T',price:-5,active:true}];
+assert.equal(buildGraph(cities,negative).w[0][3],9);
+console.log('ĐẠT: các kiểm thử nhỏ (ma trận, hai hãng, cạnh có hướng, đường trung chuyển, đỉnh cô lập, giá 0, cạnh không hoạt động).');
+
+// Đối chiếu mọi cặp thành phố của dữ liệu gốc bằng Floyd–Warshall,
+// chỉ dùng cho kiểm thử, không đưa vào chương trình tìm đường.
+const load=name=>JSON.parse(fs.readFileSync(new URL('../data/'+name+'.json',import.meta.url),'utf8'));
+const realCities=load('cities'), realFlights=load('flights');
+const {w,ticket}=buildGraph(realCities,realFlights);
+const n=w.length;
+const expected=w.map(row=>row.slice());
+for(let k=0;k<n;k++) for(let i=0;i<n;i++) for(let j=0;j<n;j++)
+    expected[i][j]=Math.min(expected[i][j],expected[i][k]+expected[k][j]);
+let cases=0;
+for(let i=0;i<n;i++) for(let j=0;j<n;j++) {
+    const {total,path}=dijkstra(w,i,j);
+    assert.equal(total,expected[i][j]);
+    if(total!==Infinity) {
+        assert.equal(path[0],i);assert.equal(path.at(-1),j);
+        let sum=0;
+        for(let k=0;k<path.length-1;k++){
+            assert.equal(ticket[path[k]][path[k+1]].price,w[path[k]][path[k+1]]);
+            sum+=w[path[k]][path[k+1]];
+        }
+        assert.equal(sum,total);
+    } else assert.equal(path.length,0);
+    cases++;
 }
-function mutate(i, change) { return edges.map((edge,index) => index === i ? {...edge,...change} : edge); }
-function throws(fn) { try { fn(); } catch { return true; } return false; }
-const cases = [
-    ['S→T với cạnh thẳng giá 3','3; S,T',()=> {const p=run(mutate(0,{price:3})).path; return p.totalCost+'; '+p.cities;}],
-    ['S→T cạnh thẳng giá 9','6 < 9',()=>{const r=run();return r.path.totalCost+' < '+getDirectFlight(r.graph,'S','T').price;}],
-    ['S→T qua A,B','S,A,B,T',()=>String(run().path.cities)],
-    ['I→T','null',()=>String(run(edges,'I').path)],
-    ['S→S','0; S',()=>{const p=run(edges,'S','S').path;return p.totalCost+'; '+p.cities;}],
-    ['Hai cạnh S→A','2',()=>run().path.flights[0].id],
-    ['S→T dùng cả X,Y','Y,Y,X',()=>run().path.flights.map(f=>f.airlineId).join(',')],
-    ['Tăng giá cạnh B→T lên 10','9',()=>String(run(mutate(4,{price:10})).path.totalCost)],
-    ['Tắt cạnh S→A của Y','8',()=>String(run(mutate(2,{active:false})).path.totalCost)],
-    ['Chỉ chọn X','9; X',()=>{const p=run(edges,'S','T',['X']).path;return p.totalCost+'; '+p.flights.map(f=>f.airlineId);} ],
-    ['Giá -1','true',()=>String(throws(()=>parsePrice(-1)))],
-    ['Chu trình S→A→B→S','6',()=>String(run().path.totalCost)],
-    ['Cạnh thẳng đồng giá 6','6',()=>String(run(mutate(0,{price:6})).path.totalCost)],
-    ['Đích Z không tồn tại','true',()=>String(throws(()=>run(edges,'S','Z')))],
-    ['T→S có giá khác S→T','12',()=>String(run(edges,'T','S').path.totalCost)],
-    ['S→I với I cô lập','Infinity',()=>String(run(edges,'S','I').dist.I)],
-    ['Giá S→A bằng 0','4',()=>String(run(mutate(2,{price:0})).path.totalCost)],
-    ['Đếm hai cạnh song song S→A','2',()=>String(run().graph.S.filter(f=>f.to==='A').length)],
-    ['CSV sai dấu ngoặc; CSV UTF-8 có dấu phẩy và nháy','true; Tên, "hãng"',()=>{
-        const data = {cities,airlines,flights:edges};
-        const before = JSON.stringify(data);
-        const invalid = throws(()=>parseImport('id,name,code,color\nN,"abc','airlines',true));
-        const rows = parseImport('\uFEFFid,name,code,color\r\nN,"Tên, ""hãng""",N,#123456','airlines',true);
-        return (invalid && before===JSON.stringify(data))+'; '+inspectRows('airlines',rows,data,false).records[0].name;
-    }],
-    ['Đọc ảnh chụp bước 0, 1 rồi 0','Infinity,2,Infinity',()=>{const s=run().steps;return [s[0].dist.A,s[1].dist.A,s[0].dist.A].join(',');}],
-    ['Xóa phiên đang phát khi dữ liệu thay đổi','true; 0; true',()=>{
-        let state, stopped=false;
-        const controls=createPlayback((...next)=>{state=next;},()=>1,()=>{stopped=true;});
-        controls.set(run());
-        controls.play(1000);
-        controls.set(null);
-        return (state[0]===null)+'; '+state[1]+'; '+(stopped && !state[2]);
-    }],
-    ['Lưu rồi đọc lại kho dữ liệu','8',()=>{
-        const storage = typeof localStorage === 'undefined' ? new Map() : localStorage;
-        const adapter = storage instanceof Map ? {setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k)} : storage;
-        const testStorage = {setItem:(_,v)=>adapter.setItem('flightpath-tests',v),getItem:()=>adapter.getItem('flightpath-tests')};
-        try { saveData({cities,airlines,flights:edges},testStorage); return String(loadSaved(testStorage).flights.length); }
-        finally { if (storage instanceof Map) storage.delete('flightpath-tests'); else storage.removeItem('flightpath-tests'); }
-    }],
-    ['Chạy thuật toán không có Leaflet','6',()=>String(run().path.totalCost)]
-];
-const lines = cases.map(([input,expected,fn],i)=>{
-    let actual;
-    try { actual=fn(); } catch(error) { actual=error.message; }
-    const status = actual===expected ? 'ĐẠT' : 'LỖI';
-    return 'TC'+String(i+1).padStart(2,'0')+' | '+input+' | '+expected+' | '+actual+' | '+status;
-});
-lines.push('', 'V/E | Xây đồ thị (ms) | Dijkstra tắt ghi (ms) | Ghi trạng thái (ms)');
-for (const [n,m] of [[20,100],[50,500],[100,1500],[200,3000],[500,10000]]) {
-    const vertices = Array.from({length:n},(_,i)=>({id:'V'+i}));
-    const flights = Array.from({length:m},(_,i)=>{
-        const from = i%n;
-        const offset = 1 + Math.floor(i/n)%(n-1);
-        return {id:String(i),from:'V'+from,to:'V'+((from+offset)%n),price:offset,active:true,airlineId:'X'};
-    });
-    const began = performance.now();
-    const graph = buildGraph(vertices,flights,['X']);
-    const built = performance.now();
-    dijkstra(graph,'V0','V'+(n-1));
-    const solved = performance.now();
-    const result = dijkstra(graph,'V0','V'+(n-1),true);
-    lines.push(n+'/'+m+' | '+(built-began).toFixed(3)+' | '+(solved-built).toFixed(3)+' | '+result.recordingTime.toFixed(3));
+console.log('ĐẠT: '+cases+' cặp của '+n+' thành phố, tổng giá và truy vết khớp.');
+
+// Kiểm tra ký hiệu Excel theo từng hãng và từng chiều trước khi chạy Dijkstra.
+const sample = {
+    cities: ['SGN','HAN'].map(airportCode => ({id:airportCode,airportCode,name:airportCode})),
+    airlines: [{id:'A',name:'Hãng A'},{id:'B',name:'Hãng B'}],
+    flights: [
+        {from:'SGN',to:'HAN',airlineId:'A',price:5,active:true},
+        {from:'SGN',to:'HAN',airlineId:'B',price:8,active:true},
+        {from:'HAN',to:'SGN',airlineId:'A',price:9,active:true}
+    ]
+};
+function previewPrices(priceA, priceB) {
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([
+        ['Thành phố','Mã sân bay'], ['TP. Hồ Chí Minh','SGN'], ['Hà Nội','HAN']
+    ]), 'Thành phố');
+    for (const [name, price] of [['Hãng A',priceA], ['Hãng B',priceB]]) {
+        XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([
+            ['Từ / Đến','SGN','HAN'], ['SGN',0,price], ['HAN',null,0]
+        ]), name);
+    }
+    return previewExcel(XLSX.write(workbook,{type:'buffer',bookType:'xlsx'}),sample,XLSX).warehouse;
 }
-const report = lines.join('\n');
-if (typeof document === 'undefined') console.log(report);
-else document.getElementById('report').textContent = report;
-if (typeof process !== 'undefined' && lines.some(line=>line.endsWith('| LỖI'))) process.exitCode=1;
+const fallback = previewPrices(-1,null);
+assert.equal(buildGraph(fallback.cities,fallback.flights).w[0][1],8);
+const unavailable = previewPrices(-1,-1);
+const matrix = buildGraph(unavailable.cities,unavailable.flights).w;
+assert.deepEqual(matrix,[[0,Infinity],[9,0]]);
+assert.deepEqual(dijkstra(matrix,0,1),{path:[],total:Infinity});
+assert.throws(() => previewPrices(-2,null), /giá phải/);
+assert.equal(sample.flights.length,3);
+console.log('ĐẠT: Excel -1 tạo cạnh không tồn tại nếu mọi hãng đều thiếu, giữ chiều ngược, từ chối -2.');
+
+for(const [a,b] of [['SGN','NRT'],['SGN','CDG'],['SGN','BKK']]){
+    const r=dijkstra(w,realCities.findIndex(c=>c.id===a),realCities.findIndex(c=>c.id===b));
+    console.log(r.path.map(i=>realCities[i].id).join(' → ')+' | '+r.total+' VND');
+}

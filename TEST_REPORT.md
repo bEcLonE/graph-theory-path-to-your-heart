@@ -30,7 +30,7 @@ Chạy `node Source/tests/test.js` bằng Node.js 24.22.3 trên Windows. 23/23 c
 | TC22 | Lưu rồi đọc lại kho dữ liệu | 8 | 8 | ĐẠT |
 | TC23 | Chạy thuật toán không có Leaflet | 6 | 6 | ĐẠT |
 
-## Kiểm tra trên trình duyệt
+## Kiểm tra trên trình duyệt ở phiên bản dữ liệu giả lập
 
 - Trang chủ hiển thị 5 thành phố, 2 hãng, 10 chuyến.
 - SGN đến HND chọn SGN → BKK → ICN → HND, tổng 5.400.000 ₫, thấp hơn bay thẳng 2.600.000 ₫ (32,5%). Bản đồ tải ô nền và hiển thị các tuyến.
@@ -50,3 +50,33 @@ Mỗi dòng là một lần đo bằng `performance.now()` trên dữ liệu sin
 | 100/1500 | 0.379 | 1.377 | 12.338 |
 | 200/3000 | 0.846 | 3.865 | 44.773 |
 | 500/10000 | 1.682 | 15.278 | 369.684 |
+
+
+## Kiểm thử giao diện tìm vé và địa cầu ở phiên bản dữ liệu giả lập
+
+- Bộ kiểm thử tự động vẫn đạt 23/23 sau khi thay giao diện.
+- Mở website với bộ mặc định mới. SGN → SIN → DXB → LHR có tổng giá 16.000.000 ₫, so với vé thẳng 23.900.000 ₫. Giao diện hiển thị 33,1% tiết kiệm cùng ba chặng.
+- Địa cầu hiển thị tuyến màu xanh, nhận thao tác phím mũi tên và chuyển được giữa địa cầu và bản đồ 2D.
+- Đổi điểm đến sang HND và tìm lại. Giá quay về 5.400.000 ₫. Nút mô phỏng mở đúng bước 0 của kết quả.
+- Quan sát bố cục một cột trong trình duyệt hẹp. Nhật ký không ghi lỗi JavaScript trong các thao tác kiểm tra.
+
+
+## Ma trận Excel và mô phỏng ở phiên bản trước
+
+- Đọc 17 thành phố và 280 giá theo chiều hàng đến cột, gồm 211 giá Vietnam Airlines và 69 giá VietJet Air.
+- Kết quả SGN → PVG → LHR trên trình duyệt là 10.507.000 ₫ so với giá một chặng 17.833.000 ₫.
+- Nút Tiến đổi từ bước 0 sang bước 1, thanh trượt đi đến bước 16, bảng chi tiết hiển thị đủ 17 thành phố. Đổi đích làm vô hiệu thanh trượt cho đến khi tìm lại.
+
+
+## Giao diện SkyRoute theo bản mô tả Word
+
+- Màn hình ban đầu hiện hai thành phố mặc định, đồ thị và lời nhắc tìm kiếm.
+- SGN → NRT trả 2.590.000 ₫ với một chặng. SGN → PVG → LHR trả 10.507.000 ₫ với hai chặng màu xanh trên đồ thị.
+- Nút hoán đổi đổi đúng chiều chọn. Bỏ trống điểm đi hoặc chọn hai điểm trùng nhau đều hiện thông báo tương ứng.
+- Chọn cạnh SGN ↔ NRT bằng bàn phím hiển thị bốn mức giá theo chiều và hãng. Trường hợp không có đường đi được kiểm tra ở cấp thuật toán qua TC04 và TC16.
+
+## Bản Sakura Origami
+
+- Kiểm thử JavaScript đối chiếu đúng 289 cặp thành phố.
+- Trình duyệt cho tuyến SGN → PVG → CDG với giá 10.145.000 ₫, hai chặng và hai ô được tô trong ma trận.
+- Kiểm tra kéo đến 100%, phát lại, tạm dừng và xem chi tiết chặng ở chiều rộng 390 px.

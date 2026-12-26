@@ -1,14 +1,14 @@
 [
     {
-        "id": "A",
-        "name": "Airline A",
-        "code": "A",
+        "id": "VN",
+        "name": "Vietnam Airlines",
+        "code": "VN",
         "color": "#3685ff"
     },
     {
-        "id": "B",
-        "name": "Airline B",
-        "code": "B",
-        "color": "#9b73ed"
+        "id": "VJ",
+        "name": "VietJet Air",
+        "code": "VJ",
+        "color": "#f46c59"
     }
 ]

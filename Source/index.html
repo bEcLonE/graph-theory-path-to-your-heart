@@ -1,59 +1,184 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="vi">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FlightPath · Dijkstra Visualizer</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="css/style.css">
-<script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script type="module" src="js/app.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#FAF6EF">
+    <title>PathToYourHeart | Tìm chuyến bay rẻ nhất</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script defer src="vendor/xlsx.full.min.js"></script>
+    <script defer src="data/defaults.js"></script>
+    <script defer src="js/data.js"></script>
+    <script defer src="js/excel.js"></script>
+    <script defer src="js/graph.js"></script>
+    <script defer src="js/dijkstra.js"></script>
+    <script defer src="js/map.js"></script>
+    <script defer src="js/app.js"></script>
 </head>
 <body>
-<header class="top"><div class="shell bar">
-<a class="brand" href="#home"><span>✈</span> FlightPath</a>
-<nav aria-label="Điều hướng">
-<a href="#home">Trang chủ</a><a href="#search">Tìm chuyến bay</a><a href="#simulation">Mô phỏng Dijkstra</a><a href="#data">Quản lý dữ liệu</a><a href="#experiment">Thực nghiệm</a>
-</nav></div></header>
 <main class="shell">
-<p id="status" role="status">Đang tải dữ liệu…</p>
-<section id="home">
-<div class="hero">
-<div class="hero-copy"><p class="eyebrow">ĐỒ ÁN LÝ THUYẾT ĐỒ THỊ</p><h1>Tìm đường bay.<br><em>Tối ưu chi phí.</em></h1><p>Mô phỏng thuật toán Dijkstra để tìm chuyến bay rẻ nhất giữa các thành phố lớn trên thế giới.</p><div class="actions"><a class="button" href="#search">Tìm chuyến bay</a><a class="button secondary" href="#simulation">Trải nghiệm mô phỏng</a></div></div>
-<div class="hero-art">
-<svg viewBox="0 0 480 340" role="img" aria-label="Minh họa mạng đường bay giữa năm sân bay">
-<defs><pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#295073" stroke-width="1"/></pattern><radialGradient id="glow"><stop stop-color="#22588a"/><stop offset="1" stop-color="#0b2341"/></radialGradient></defs>
-<circle cx="240" cy="170" r="147" fill="url(#glow)" stroke="#30597c"/><circle cx="240" cy="170" r="147" fill="url(#grid)"/>
-<g fill="none" stroke="#5387b4" opacity=".7"><ellipse cx="240" cy="170" rx="82" ry="147"/><path d="M93 170h294M113 98h254M113 242h254"/></g>
-<g fill="none" stroke-width="2"><path d="M124 192Q200 75 350 100M124 192Q205 176 213 268M183 135Q240 62 350 100M213 268Q333 235 350 100" stroke="#5488bc" stroke-dasharray="5 6"/><path d="M124 192Q133 150 183 135Q220 73 277 125Q300 83 350 100" stroke="#52efba" stroke-width="3"/></g>
-<g fill="#52efba" stroke="#c8ffec" stroke-width="2"><circle cx="124" cy="192" r="5"/><circle cx="183" cy="135" r="5"/><circle cx="277" cy="125" r="5"/><circle cx="350" cy="100" r="5"/><circle cx="213" cy="268" r="5" fill="#8db4e9"/></g>
-<g fill="#edf6ff" font-size="13" font-weight="700" font-family="monospace"><text x="96" y="216">SGN</text><text x="158" y="121">BKK</text><text x="262" y="151">ICN</text><text x="356" y="87">HND</text><text x="222" y="289">SIN</text></g></svg>
-<p>Mạng đường bay minh họa</p></div>
-</div>
-<div id="stats" class="stats"></div>
-<div class="intro"><article class="panel"><h2>Thuật toán Dijkstra</h2><p>Chốt thành phố có chi phí tạm thời nhỏ nhất, rồi xét các chuyến bay xuất phát từ đó để cập nhật hành trình.</p></article><article class="panel"><h2>Mô hình mạng đường bay</h2><p>Thành phố là đỉnh. Mỗi chuyến bay một chiều là một cạnh, với giá vé VND làm trọng số.</p></article></div>
-<p class="muted">Bộ dữ liệu mặc định dùng giá vé giả lập cho đồ án. Kết quả chỉ áp dụng cho dữ liệu đang sử dụng.</p>
+    <header class="topbar">
+        <a class="brand" href="#" aria-label="PathToYourHeart, trang chủ">
+            <img class="brand-logo" src="assets/path-to-your-heart-logo.png" alt="">
+        </a>
+        <nav aria-label="Điều hướng">
+            <a href="#planner" class="active-link">Tìm chuyến bay</a>
+            <button type="button" class="text-button" id="open-matrix" disabled>Kho dữ liệu <span aria-hidden="true">↗</span></button>
+        </nav>
+        <img class="sakura-branch" src="assets/sakura-branch.png" alt="">
+    </header>
+
+    <div class="dashboard">
+        <section class="hero">
+            <div class="hero-copy">
+                <h1>Bay xa hơn,<br><em>chi phí thấp hơn.</em></h1>
+                <p>Khám phá lộ trình bay tiết kiệm nhất bằng thuật toán Dijkstra.</p>
+            </div>
+            <div class="hero-art">
+                <div class="airport-crop">
+                    <img src="assets/sakura-airport.png" alt="Sân bay giấy origami với cây anh đào và linh vật mặc kimono" class="airport">
+                </div>
+                <div class="scene-floats" aria-hidden="true">
+                    <span class="scene-cloud cloud-left"></span>
+                    <span class="scene-cloud cloud-right"></span>
+                    <span class="scene-plane"></span>
+                </div>
+                <div class="sakura-fall" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+            </div>
+            <section id="route-view" class="card route-view" aria-labelledby="route-title" hidden>
+    <div class="dialog-header">
+        <div><span class="eyebrow"><span class="flower">✿</span> HÀNH TRÌNH CỦA BẠN</span><h2 id="route-title" tabindex="-1">Lộ trình tối ưu</h2><p id="route-summary"></p></div>
+        <button class="outline" id="close-route" type="button">Về sân bay</button>
+    </div>
+    <section id="flight-panel" class="dialog-content">
+        <div class="map-header">
+            <div><h3>Bản đồ hành trình</h3><p id="flight-status" aria-live="polite">Chuẩn bị cất cánh</p></div>
+        </div>
+        <div class="map-box">
+            <canvas id="map" width="1000" height="430" aria-label="Bản đồ minh họa với máy bay di chuyển qua các điểm dừng"></canvas>
+            <div class="map-legend"><span><i class="line"></i> Đường đi tối ưu</span><span><i class="dot"></i> Sân bay</span></div>
+        </div>
+        <div class="playback">
+            <button id="play-flight" class="primary compact" type="button">Ⅱ Tạm dừng</button>
+            <button id="replay-flight" class="outline" type="button">↻ Phát lại</button>
+            <input id="flight-progress" type="range" min="0" max="100" value="0" aria-label="Tiến độ chuyến bay">
+            <span id="percent">0%</span>
+        </div>
+        <div class="leg-heading"><h3>Chi tiết lộ trình</h3><strong id="detail-total"></strong></div>
+        <div id="leg-list" class="leg-list"></div>
+    </section>
 </section>
-<section id="search" hidden><h1>Tìm chuyến bay</h1><div class="dashboard"><form id="query" class="panel">
-<h2>Thiết lập hành trình</h2>
-<label>Thành phố khởi hành<select id="start" required></select></label>
-<label>Thành phố đến<select id="end" required></select></label>
-<fieldset><legend>Hãng hàng không</legend><div id="airline-filters"></div></fieldset>
-<button>Tìm hành trình rẻ nhất</button></form>
-<div class="panel map-card"><div class="heading"><h2>Mạng đường bay</h2><label class="check"><input id="show-network" type="checkbox" checked> Hiện mạng lưới</label></div><div id="map" aria-label="Bản đồ đường bay"></div><p id="map-status" class="muted"></p><div class="legend"><span class="blue">● Điểm đi</span><span class="purple">● Điểm đến</span><span class="green">● Hành trình tối ưu</span><span class="muted">━ Tuyến thông thường</span></div></div>
-</div><div id="result" class="panel" aria-live="polite">Chọn điểm đi, điểm đến và hãng để tìm hành trình.</div></section>
-<section id="simulation" hidden><h1>Mô phỏng Dijkstra</h1><div class="panel"><p id="sim-query"></p><a href="#search">Đổi điểm đi, điểm đến hoặc hãng</a><div id="sim-controls" class="actions">
-<button data-action="start">Bắt đầu</button><button data-action="play">Tự động phát</button><button data-action="pause">Tạm dừng</button><button data-action="first">Về đầu</button><button data-action="back">Lùi</button><button data-action="next">Tiến</button><button data-action="last">Về cuối</button><label>Tốc độ <select id="speed"><option value="2000">Chậm</option><option value="1000" selected>Vừa</option><option value="350">Nhanh</option></select></label></div><p id="sim-step" role="status"></p></div>
-<div class="panel"><h2>Đồ thị đường bay</h2><div class="legend"><span class="muted">● Chưa chốt</span><span class="orange">● Đang xét</span><span class="blue">● Đã chốt</span><span class="purple">━ Cạnh được xét</span><span class="green">━ Hành trình tối ưu</span></div><div id="sim-graph"></div></div>
-<div class="intro sim-detail"><div class="panel"><h2>Bảng trạng thái</h2><div id="sim-table" class="scroll"></div></div><div class="panel"><h2>Nhật ký giải thích</h2><div id="sim-log" class="scroll"></div></div></div><div id="sim-result" class="panel" hidden></div></section>
-<section id="data" hidden><h1>Quản lý dữ liệu</h1><div class="panel">
-<div id="data-tabs" class="actions"><button data-type="cities">Thành phố</button><button data-type="airlines">Hãng hàng không</button><button data-type="flights">Chuyến bay</button></div>
-<div class="actions toolbar"><label>Tìm kiếm<input id="data-search" type="search"></label><label id="filter-one-label"><span></span><select id="filter-one"></select></label><label id="filter-two-label"><span></span><select id="filter-two"></select></label><label id="sort-label">Giá vé<select id="sort-price"><option value="">Theo thứ tự dữ liệu</option><option value="1">Thấp đến cao</option><option value="-1">Cao đến thấp</option></select></label></div>
-<div class="actions"><button id="new-record">Thêm bản ghi</button><button id="export-data" class="secondary">Xuất JSON</button><a id="download-template" download>Tải CSV mẫu</a><button id="reset-data" class="secondary">Khôi phục mặc định</button></div>
-<div id="data-table" class="table-wrap"></div><div class="actions"><button id="data-prev" class="secondary">Trang trước</button><span id="data-page"></span><button id="data-next" class="secondary">Trang sau</button></div></div>
-<form id="import-form" class="panel"><h2>Nhập dữ liệu</h2><p>Nhập vào tab đang chọn. Tệp có lỗi sẽ không thay đổi dữ liệu hiện tại.</p><div class="actions"><label>Tệp JSON hoặc CSV UTF-8<input id="import-file" type="file" accept=".json,.csv" required></label><label>Chế độ<select id="import-mode"><option value="append">Thêm bản ghi</option><option value="replace">Thay thế danh sách</option></select></label><button>Nhập tệp</button></div><div id="import-report" role="status"></div></form>
-<dialog id="editor"><form id="edit-form"><h2 id="editor-title"></h2><div id="editor-fields" class="form-grid"></div><p id="edit-error" role="alert"></p><div class="actions"><button>Lưu bản ghi</button><button id="close-editor" type="button" class="secondary">Đóng</button></div></form></dialog></section>
-<section id="experiment" hidden><h1>Thực nghiệm</h1><div class="panel"><h2>So sánh hai hãng</h2><p id="exp-query"></p><a href="#search">Đổi điểm đi và điểm đến</a><form id="compare" class="actions"><label>Hãng thứ nhất<select id="compare-a"></select></label><label>Hãng thứ hai<select id="compare-b"></select></label><button>So sánh</button></form><div id="compare-result" class="table-wrap" aria-live="polite"></div></div>
-<form id="scenario" class="panel"><h2>Thay đổi một chuyến bay</h2><p>Kịch bản sử dụng bản sao của dữ liệu hiện tại và các hãng đã chọn khi tìm kiếm.</p><div class="actions"><label>Chuyến bay<select id="scenario-flight"></select></label><label>Kịch bản<select id="scenario-type"><option value="price">Thay giá vé</option><option value="cancel">Tạm ngừng chuyến bay</option></select></label><label id="scenario-price-label">Giá mới (VND)<input id="scenario-price" inputmode="numeric" required></label><button>Chạy thực nghiệm</button><button id="reset-scenario" type="button" class="secondary">Khôi phục kịch bản</button></div><div id="scenario-result" class="table-wrap" aria-live="polite"></div></form></section>
+        </section>
+
+        <div class="sidebar">
+            <section class="card planner" id="planner">
+                <div class="section-heading">
+                    <span class="folded-plane" aria-hidden="true"></span>
+                    <h2>Tìm đường bay</h2>
+                </div>
+                <form id="query">
+                    <label for="start">Điểm xuất phát</label>
+                    <div class="select-wrap"><span class="location-dot" aria-hidden="true"></span><select id="start" required disabled><option>Đang tải...</option></select></div>
+                    <div class="swap-row"><span></span><button id="swap" type="button" aria-label="Hoán đổi hai thành phố" title="Hoán đổi hai thành phố" disabled>⇅</button></div>
+                    <label for="end">Điểm đến</label>
+                    <div class="select-wrap"><span class="location-pin" aria-hidden="true">♥</span><select id="end" required disabled><option>Đang tải...</option></select></div>
+                    <button class="primary" id="find" type="submit" disabled><span aria-hidden="true">⌕</span> Tìm chuyến bay rẻ nhất</button>
+                </form>
+            </section>
+
+            <section class="result" id="result" data-state="idle" aria-label="Kết quả tìm kiếm">
+                <p id="status" class="result-status" role="status">Chọn thành phố để bắt đầu.</p>
+                <div id="result-body" class="ticket" hidden>
+                    <div class="ticket-main">
+                        <header class="pass-header">
+                            <strong><span aria-hidden="true">♥</span> PathToYourHeart</strong>
+                            <span class="pass-label">Boarding pass</span>
+                            <span class="pass-flower" aria-hidden="true">✿</span>
+                        </header>
+                        <div id="route" class="pass-route">
+                            <div class="pass-airport"><strong id="pass-from-code"></strong><small id="pass-from-name"></small></div>
+                            <div class="pass-via">
+                                <div class="pass-track" aria-hidden="true"><span class="folded-plane"></span></div>
+                                <strong id="pass-stops"></strong><small id="pass-via-name" hidden></small>
+                            </div>
+                            <div class="pass-airport"><strong id="pass-to-code"></strong><small id="pass-to-name"></small></div>
+                        </div>
+                        <div class="ticket-bottom">
+                            <div><span>Tổng chi phí</span><strong id="cost"></strong></div>
+                            <div><span>Số chặng</span><strong id="legs"></strong></div>
+                        </div>
+                        <p id="saving" hidden></p>
+                    </div>
+                    <button type="button" id="tear-ticket" class="ticket-stub" aria-label="Xé cuống vé">
+                        <span class="stub-label">SEAT</span>
+                        <strong>3A</strong>
+                        <span class="pass-barcode" aria-hidden="true"></span>
+                    </button>
+                </div>
+            </section>
+        </div>
+    </div>
+    <footer><span>✿ PathToYourHeart</span><span>Đồ án Lý thuyết đồ thị - Dijkstra & ma trận kề</span></footer>
 </main>
-<footer class="shell">FlightPath · Dijkstra Visualizer</footer>
-</body></html>
+
+
+
+<dialog id="matrix-dialog" class="dialog matrix-dialog" aria-labelledby="warehouse-title">
+    <header class="dialog-header warehouse-header">
+        <span class="warehouse-title-icon" aria-hidden="true"><i class="warehouse-database"></i></span>
+        <div>
+            <h2 id="warehouse-title">Kho dữ liệu chuyến bay</h2>
+            <p>Quản lý thành phố, hãng hàng không và giá vé</p>
+        </div>
+        <button class="close" id="close-matrix" type="button" aria-label="Đóng kho dữ liệu">×</button>
+    </header>
+    <div class="dialog-content warehouse" id="warehouse-overview">
+        <dl class="warehouse-stats">
+            <div><span aria-hidden="true">▥</span><dt>Thành phố</dt><dd id="warehouse-city-count"></dd></div>
+            <div><span aria-hidden="true">✈</span><dt>Hãng hàng không</dt><dd id="warehouse-airline-count"></dd></div>
+            <div><span aria-hidden="true">⊞</span><dt>Ma trận kề</dt><dd id="warehouse-matrix-size"></dd></div>
+        </dl>
+        <section class="warehouse-airline-panel" aria-labelledby="airline-title">
+            <h3 id="airline-title">Hãng hàng không hiện có</h3>
+            <ul id="warehouse-airlines" class="warehouse-airlines"></ul>
+        </section>
+        <section aria-labelledby="excel-title">
+            <div id="excel-drop" class="excel-drop">
+                <span class="excel-sheet" aria-hidden="true"></span>
+                <h3 id="excel-title">Bổ sung dữ liệu từ Excel</h3>
+                <p>Dữ liệu mới sẽ được thêm vào kho hiện tại</p>
+                <label class="excel-picker">
+                    <span>Chọn file .xlsx</span>
+                    <input id="excel-file" type="file" aria-label="Chọn file Excel .xlsx" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+                </label>
+            </div>
+            <p id="warehouse-status" class="note" role="status"></p>
+            <div id="import-actions" class="step-controls" hidden>
+                <button id="confirm-import" type="button" class="primary compact">Xác nhận nhập</button>
+                <button id="cancel-import" type="button" class="outline">Hủy</button>
+            </div>
+        </section>
+        <div class="warehouse-tools">
+            <a class="template-link" href="templates/DanhSachChuyenBay_Mau.xlsx" download><span aria-hidden="true">↓</span> Tải file Excel mẫu</a>
+            <button id="toggle-matrix" type="button" aria-controls="matrix-section" aria-expanded="false"><span aria-hidden="true">⊞</span> Xem ma trận kề</button>
+        </div>
+        <div class="warehouse-footer">
+            <button id="restore-warehouse" type="button">
+                <span><strong>Khôi phục dữ liệu mẫu</strong><small>Quay về bộ dữ liệu ban đầu</small></span><span aria-hidden="true">↻</span>
+            </button>
+            <button id="clear-warehouse" type="button" class="danger">
+                <span><strong>Xóa toàn bộ dữ liệu</strong><small>Bắt đầu với một đồ thị hoàn toàn mới</small></span><span aria-hidden="true">×</span>
+            </button>
+        </div>
+    </div>
+        <section id="matrix-section" aria-label="Ma trận kề tổng hợp" hidden>
+            <div class="matrix-toolbar">
+                <h3>Ma trận kề tổng hợp</h3>
+                <button id="back-warehouse" class="outline" type="button">Về kho dữ liệu</button>
+            </div>
+            <p class="note">Hàng là điểm đi, cột là điểm đến. Giá tính bằng đồng, ∞ là không có đường bay. Ô hồng thuộc lộ trình vừa tìm.</p>
+            <div class="table-wrap matrix-wrap" tabindex="0" aria-label="Bảng giá giữa các sân bay"><table id="matrix"></table></div>
+        </section>
+</dialog>
+</body>
+</html>

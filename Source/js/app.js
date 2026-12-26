@@ -1,425 +1,385 @@
-import { fields, loadDefaults, loadSaved, saveData, parsePrice, parseImport, inspectRows } from './data.js';
-import { buildGraph, getDirectFlight } from './graph.js';
-import { dijkstra, reconstructPath } from './dijkstra.js';
-import { drawMap } from './map.js';
-import { createPlayback, drawGraph } from './simulation.js';
-
 const $ = id => document.getElementById(id);
-const formatter = new Intl.NumberFormat('vi-VN',{style:'currency',currency:'VND'});
-const money = value => Number.isFinite(value) ? formatter.format(value) : '∞';
-const labels = {id:'ID',name:'Tên',country:'Quốc gia',continent:'Châu lục',airportCode:'Mã IATA',airportName:'Sân bay',latitude:'Vĩ độ',longitude:'Kinh độ',code:'Mã hãng',color:'Màu',from:'Điểm đi',to:'Điểm đến',airlineId:'Hãng',flightNumber:'Số hiệu',price:'Giá vé',departureDate:'Ngày khởi hành',collectedAt:'Thời điểm thu thập',source:'Nguồn dữ liệu',active:'Hoạt động'};
-const pages = ['home','search','simulation','data','experiment'];
-const pageSize = 10;
-let data, defaults, result, editor;
-let page = 'home', type = 'cities', dataPage = 0;
-const playback = createPlayback(renderSimulation);
+const money = value => new Intl.NumberFormat('vi-VN').format(value) + ' ₫';
+const number = value => value === Infinity ? '∞' : new Intl.NumberFormat('vi-VN').format(value);
+let data, cities = [], graph, result, startIndex, endIndex;
+let frame = 0, progress = 0, previousTime = 0, playing = false, lastLeg = -1;
 
-function element(tag,text,attributes = {}) {
-    const node = document.createElement(tag);
-    if (text !== null) node.textContent = text;
-    for (const [name,value] of Object.entries(attributes)) node.setAttribute(name,value);
-    return node;
-}
-function table(headers,rows) {
-    const table = element('table',null);
-    const head = table.createTHead().insertRow();
-    for (const label of headers) head.append(element('th',label,{scope:'col'}));
-    const body = table.createTBody();
-    for (const values of rows) {
-        const row = body.insertRow();
-        for (const value of values) {
-            const cell = row.insertCell();
-            if (value instanceof Node) cell.append(value);
-            else cell.textContent = value;
-        }
-    }
-    return table;
-}
-function options(select, items, preferred = select.value) {
-    select.replaceChildren();
-    for (const [value,label] of items) select.add(new Option(label,value));
-    if (items.some(([value])=>value === preferred)) select.value = preferred;
-}
-function cityName(id) { return data.cities.find(city=>city.id===id)?.name || id; }
-function airlineName(id) { return data.airlines.find(airline=>airline.id===id)?.name || id; }
-function selectedAirlines() { return [...$('airline-filters').querySelectorAll(':checked')].map(input=>input.value); }
-function notice(message = '') { $('status').textContent = message; }
-function route(path) { return path ? path.cities.map(cityName).join(' → ') : 'Không tồn tại hành trình'; }
-function solve(flights, airlines, record = false) {
-    const start = $('start').value, end = $('end').value;
-    if (!start || !end) throw Error('Hãy chọn đủ điểm đi và điểm đến.');
-    if (start === end) throw Error('Điểm đi và điểm đến phải khác nhau.');
-    if (!airlines.length) throw Error('Hãy chọn ít nhất một hãng hàng không.');
-    const graph = buildGraph(data.cities,flights,airlines);
-    const run = dijkstra(graph,start,end,record);
-    const path = run.dist[end] === Infinity ? null : reconstructPath(run.prev,run.prevFlight,start,end);
-    return { start,end,graph,path,steps:run.steps,direct:getDirectFlight(graph,start,end) };
+function setStatus(state, message) {
+    $('result').dataset.state = state;
+    $('status').textContent = message;
+    $('result-body').hidden = state !== 'success';
 }
 
-function refreshMap() {
-    if (page !== 'search') return;
-    try {
-        drawMap(data.cities,data.airlines,result?.graph || buildGraph(data.cities,data.flights,selectedAirlines()),
-            $('start').value,$('end').value,result?.path,$('show-network').checked,money);
-    } catch { $('map-status').textContent = 'Bản đồ gặp lỗi hiển thị. Kết quả tìm kiếm vẫn khả dụng.'; }
-}
-
-function renderJourney(target, run, withComparison) {
-    const {path,direct,start,end} = run;
-    target.replaceChildren(element('h2',cityName(start)+' → '+cityName(end)));
-    if (!path) { target.append(element('p','Không tồn tại hành trình với các hãng đã chọn.')); return; }
-    target.append(element('strong',money(path.totalCost),{class:'cost'}),element('p',route(path)),
-        element('p',path.legs+' chặng · '+path.stops+' lần quá cảnh'));
-    if (path.legs) target.append(table(['Chặng','Hãng hàng không','Số hiệu','Giá vé'],path.flights.map(f=>[
-        cityName(f.from)+' → '+cityName(f.to),airlineName(f.airlineId),f.flightNumber || '—',money(f.price)])));
-    if (withComparison) {
-        let comparison = 'Không có chuyến bay thẳng trong dữ liệu đã lọc.';
-        if (direct) {
-            const saving = direct.price-path.totalCost;
-            comparison = 'Bay thẳng rẻ nhất '+money(direct.price)+' · Tiết kiệm '+money(saving);
-            if (direct.price > 0) comparison += ' ('+(saving/direct.price*100).toLocaleString('vi-VN',{maximumFractionDigits:1})+'%)';
-        }
-        const button = element('button','Xem mô phỏng kết quả này',{type:'button'});
-        button.onclick = () => { location.hash='simulation'; startSimulation(); };
-        const controls = element('div',null,{class:'actions'});
-        controls.append(button);
-        target.append(element('p',comparison),controls);
-    }
-}
-
-function querySummary() {
-    return ($('start').value ? cityName($('start').value) : 'Chưa chọn')+' → '+
-        ($('end').value ? cityName($('end').value) : 'Chưa chọn');
-}
-function invalidate() {
+function reset() {
+    closeRoute();
     result = null;
-    playback.set(null);
-    $('result').textContent = 'Chọn điểm đi, điểm đến và hãng để tìm hành trình.';
-    $('compare-result').replaceChildren();
-    $('scenario-result').replaceChildren();
-    $('sim-query').textContent = querySummary()+' · '+(selectedAirlines().map(airlineName).join(', ') || 'Chưa chọn hãng');
-    $('exp-query').textContent = querySummary();
-    refreshMap();
+    $('start').removeAttribute('aria-invalid');
+    $('end').removeAttribute('aria-invalid');
+    const message = !cities.length ? 'Kho dữ liệu đang trống. Mở Kho dữ liệu để nhập tệp Excel.' :
+        cities.length < 2 ? 'Cần ít nhất hai thành phố. Bạn có thể bổ sung từ Kho dữ liệu.' :
+        'Bấm tìm chuyến bay để xem kết quả.';
+    setStatus('idle', message);
 }
 
-function renderSimulation(run,index,playing) {
-    const last = run ? run.steps.length-1 : 0;
-    for (const button of $('sim-controls').querySelectorAll('button')) {
-        const action = button.dataset.action;
-        button.disabled = action === 'start' ? !data : !run ||
-            (['first','back'].includes(action) && index===0) ||
-            (['next','last','play'].includes(action) && index===last) ||
-            (action==='play' && playing) || (action==='pause' && !playing);
+function setTicketTorn(torn) {
+    $('result-body').classList.toggle('is-torn', torn);
+    $('tear-ticket').setAttribute('aria-label', torn ? 'Gắn lại cuống vé' : 'Xé cuống vé');
+}
+
+function search(showSimulation = true) {
+    if ($('find').disabled) return;
+    closeRoute();
+    startIndex = Number($('start').value);
+    endIndex = Number($('end').value);
+    if (startIndex === endIndex) {
+        result = null;
+        $('end').setAttribute('aria-invalid','true');
+        setStatus('error','Hãy chọn hai thành phố khác nhau.');
+        return;
     }
-    for (const id of ['sim-graph','sim-table','sim-log','sim-result']) $(id).replaceChildren();
-    $('sim-result').hidden = !run || index !== last;
-    if (!run) { $('sim-step').textContent = 'Nhấn Bắt đầu để tạo các bước mô phỏng.'; return; }
-    const step = run.steps[index];
-    $('sim-step').textContent = 'Bước '+index+' / '+last+(step.currentVertex ? ' · Đang xét '+cityName(step.currentVertex) : '');
-    $('sim-graph').append(drawGraph(run,step,index===last,money));
-    $('sim-table').append(table(['Thành phố','dist','prev','Đã chốt'],Object.keys(run.graph).map(id=>[
-        cityName(id)+' ('+id+')',money(step.dist[id]),step.prev[id] ?? '—',step.visited[id]?'Có':'Chưa'])));
-    $('sim-log').append(element('p',step.explanation));
-    if (step.updates.length) {
-        const list = element('ul',null);
-        for (const update of step.updates) {
-            list.append(element('li',cityName(update.u)+' → '+cityName(update.v)+' · '+update.flightId+' · '+
-                airlineName(update.airlineId)+' · '+money(update.price)+' · '+money(update.oldCost)+' → '+
-                money(update.newCost)+' · '+update.reason+(update.updated ? ', cập nhật dist và prevFlight.' : '.')));
+    result = dijkstra(graph.w, startIndex, endIndex);
+    if (result.path.length === 0) {
+        setStatus('empty','Không có đường bay nối hai thành phố trong ma trận đang dùng.');
+        return;
+    }
+    for (const [side, city] of [['from', cities[startIndex]], ['to', cities[endIndex]]]) {
+        $('pass-'+side+'-code').textContent = city.airportCode;
+        $('pass-'+side+'-name').textContent = city.name;
+    }
+    setTicketTorn(false);
+    const legs = result.path.length - 1;
+    const stops = legs - 1;
+    const via = stops === 1 ? cities[result.path[1]] : null;
+    $('pass-stops').textContent = via ? 'Qua '+via.airportCode : stops ? stops+' điểm dừng' : 'Bay thẳng';
+    $('pass-via-name').hidden = !via;
+    $('pass-via-name').textContent = via?.name || '';
+    $('cost').textContent = money(result.total);
+    $('legs').textContent = legs + ' chặng';
+    const direct = graph.w[startIndex][endIndex];
+    $('saving').hidden = !(direct !== Infinity && direct > result.total);
+    $('saving').replaceChildren();
+    if (!$('saving').hidden) {
+        const amount = document.createElement('strong');
+        amount.textContent = money(direct-result.total);
+        $('saving').append('Tiết kiệm ', amount, ' so với bay thẳng.');
+    }
+    setStatus('success', legs === 1 ? 'Đường bay thẳng có chi phí thấp nhất.' : 'Đường bay có ' + (legs-1) + ' điểm trung chuyển.');
+    if (showSimulation) openRoute();
+}
+
+function renderFlight() {
+    drawMap($('map'), cities, result.path, progress);
+    const percent = Math.round(progress*100);
+    $('flight-progress').value = percent;
+    $('percent').textContent = percent + '%';
+    const count = result.path.length - 1;
+    const leg = Math.min(count-1, Math.floor(progress*count));
+    if (leg !== lastLeg || progress === 1) {
+        lastLeg = leg;
+        const from = result.path[leg], to = result.path[leg+1];
+        const ticket = graph.ticket[from][to];
+        const airline = data.airlines.find(item => item.id === ticket?.airlineId);
+        $('flight-status').textContent = progress === 1
+            ? '♥ Đã đến ' + cities[result.path.at(-1)].name + '!'
+            : 'Chặng ' + (leg+1) + '/' + count + ' - ' + cities[result.path[leg]].airportCode + ' → ' + cities[to].airportCode + ' - ' + money(graph.w[from][to]) + (airline ? ' - ' + airline.name : '');
+        Array.from($('leg-list').children).forEach((el, i) => {
+            el.classList.toggle('current', i === leg && progress < 1);
+            el.classList.toggle('done', i < leg || progress === 1);
+        });
+    }
+}
+
+function pause() {
+    playing = false;
+    cancelAnimationFrame(frame);
+    $('play-flight').textContent = progress === 1 ? '✓ Hoàn tất' : '▶ Tiếp tục';
+    $('play-flight').disabled = progress === 1;
+}
+
+function animate(time) {
+    if (!playing) return;
+    if (previousTime) progress = Math.min(1, progress + Math.min(time - previousTime, 100) / (2800 * (result.path.length - 1)));
+    previousTime = time;
+    renderFlight();
+    if(progress < 1) frame = requestAnimationFrame(animate);
+    else pause();
+}
+function play() {
+    if(playing || progress === 1) return;
+    playing = true;
+    previousTime = 0;
+    $('play-flight').disabled = false;
+    $('play-flight').textContent = 'Ⅱ Tạm dừng';
+    frame = requestAnimationFrame(animate);
+}
+
+function closeRoute() {
+    if ($('route-view').hidden) return;
+    pause();
+    $('route-view').hidden = true;
+    document.querySelector('.hero-copy').hidden = false;
+    document.querySelector('.hero-art').hidden = false;
+}
+
+function openRoute() {
+    if (!result || !result.path.length) return;
+    pause(); progress = 0; lastLeg = -1;
+    $('route-title').textContent = cities[startIndex].name + ' → ' + cities[endIndex].name;
+    $('route-summary').textContent = result.path.map(i => cities[i].airportCode).join('  →  ') + ' - ' + money(result.total);
+    $('detail-total').textContent = money(result.total);
+    $('leg-list').replaceChildren();
+    for (let k=0; k<result.path.length-1; k++) {
+        const i=result.path[k], j=result.path[k+1];
+        const flight=graph.ticket[i][j];
+        const airline=data.airlines.find(a=>a.id===flight?.airlineId);
+        const row=document.createElement('div');
+        row.className='leg';
+        row.innerHTML='<div class="leg-index"></div><div><strong></strong><small></small></div><div class="arrow">✈</div><div><strong></strong><small></small></div><div class="leg-price"><strong></strong><small></small></div>';
+        const [index,from,arrow,to,price] = row.children;
+        index.textContent=k+1;
+        from.children[0].textContent=cities[i].airportCode;
+        from.children[1].textContent=cities[i].name;
+        to.children[0].textContent=cities[j].airportCode;
+        to.children[1].textContent=cities[j].name;
+        price.children[0].textContent=money(graph.w[i][j]);
+        price.children[1].textContent=airline?.name || 'Ma trận nhập';
+        $('leg-list').append(row);
+    }
+    $('play-flight').disabled=false;
+    document.querySelector('.hero-copy').hidden = true;
+    document.querySelector('.hero-art').hidden = true;
+    const view = $('route-view');
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    view.hidden = false;
+    if (!reducedMotion) {
+        for (const animation of view.getAnimations()) animation.cancel();
+        view.animate([
+            { opacity: 0, filter: 'blur(8px)' },
+            { opacity: 1, filter: 'blur(0)' }
+        ], { duration: 450, easing: 'ease-out' });
+    }
+    $('route-title').focus({preventScroll:true});
+    view.scrollIntoView({block:'nearest',behavior:reducedMotion ? 'instant' : 'smooth'});
+    renderFlight();
+    if (!reducedMotion) play();
+    else pause();
+}
+
+function renderMatrix(matrix) {
+    const n=cities.length;
+    const table=$('matrix');
+    table.replaceChildren();
+    if (!n) return;
+    const head=table.createTHead().insertRow();
+    for(const name of ['Từ ↓ / Đến →',...cities.map(cityLabel)]) {
+        const th=document.createElement('th');th.scope='col';th.textContent=name;head.append(th);
+    }
+    const airlineNames = new Map(data.airlines.map(airline => [airline.id,airline.name]));
+    const tbody=table.createTBody();
+    for(let i=0;i<n;i++) {
+        const row=tbody.insertRow();
+        const label=document.createElement('th');label.scope='row';label.textContent=cityLabel(cities[i]);row.append(label);
+        for(let j=0;j<n;j++){
+            const cell=row.insertCell();
+            const w=matrix[i][j];
+            cell.textContent=number(w);
+            if(w===Infinity)cell.className='unreachable';
+            else if(i===j)cell.className='diagonal';
+            else cell.title=money(w)+' - '+(airlineNames.get(graph.ticket[i][j]?.airlineId) || '');
+            if(matrix===graph.w && result?.path.some((v,k)=>v===i&&result.path[k+1]===j))cell.classList.add('chosen');
         }
-        $('sim-log').append(list);
     }
-    if (index===last) renderJourney($('sim-result'),run,false);
-}
-function startSimulation() {
-    try { playback.set(solve(data.flights,selectedAirlines(),true)); notice(); }
-    catch (error) { $('sim-step').textContent = error.message; }
 }
 
-function refreshDataControls() {
-    const cities = data.cities.map(c=>[c.id,c.name+' ('+c.airportCode+')']);
-    const airlines = data.airlines.map(a=>[a.id,a.name]);
-    const previous = new Map([...$('airline-filters').querySelectorAll('input')].map(i=>[i.value,i.checked]));
-    options($('start'),cities,$('start').value || (cities.some(([id])=>id==='SGN') ? 'SGN' : cities[0]?.[0]));
-    options($('end'),cities,$('end').value || (cities.some(([id])=>id==='HND') ? 'HND' : cities[1]?.[0]));
-    $('airline-filters').replaceChildren(...data.airlines.map(a=>{
-        const label = element('label',null,{class:'check'});
-        const input = element('input',null,{type:'checkbox',value:a.id});
-        input.checked = previous.get(a.id) ?? true;
-        label.append(input,a.name);
-        return label;
-    }));
-    const second = $('compare-b').value || airlines[1]?.[0];
-    options($('compare-a'),airlines);
-    options($('compare-b'),airlines,second);
-    options($('scenario-flight'),data.flights.filter(f=>f.active).map(f=>[f.id,f.id+' · '+f.from+' → '+f.to+' · '+airlineName(f.airlineId)]));
-    $('stats').replaceChildren(...[['Thành phố',data.cities.length],['Hãng hàng không',data.airlines.length],['Chuyến bay',data.flights.length]].map(([label,count])=>{
-        const article = element('article',null);
-        article.append(element('strong',count),label);
-        return article;
-    }));
-    updateFilters();
-    invalidate();
-}
-function commit(next) {
-    // Lưu thành công trước khi đổi dữ liệu đang dùng hoặc hủy mô phỏng.
-    saveData(next);
-    data=next;
-    refreshDataControls();
-}
-function updateFilters() {
-    const city = type==='cities', flight = type==='flights';
-    $('filter-one-label').hidden = !city && !flight;
-    $('filter-two-label').hidden = !city;
-    $('sort-label').hidden = !flight;
-    const values = field => [...new Set(data.cities.map(c=>c[field]))].sort().map(v=>[v,v]);
-    $('filter-one-label').querySelector('span').textContent = city ? 'Quốc gia' : 'Hãng hàng không';
-    $('filter-two-label').querySelector('span').textContent = 'Châu lục';
-    options($('filter-one'),[['','Tất cả'],...(city ? values('country') : data.airlines.map(a=>[a.id,a.name]))]);
-    options($('filter-two'),[['','Tất cả'],...values('continent')]);
-    $('download-template').href = './templates/'+type+'_template.csv';
-    for (const button of $('data-tabs').querySelectorAll('button')) {
-        button.classList.toggle('secondary',button.dataset.type!==type);
-        button.setAttribute('aria-pressed',String(button.dataset.type===type));
-    }
-    renderData();
+function cityLabel(city) {
+    return city.name+' ('+city.airportCode+')';
 }
 
-function renderData() {
-    const query = $('data-search').value.trim().toLocaleLowerCase('vi-VN');
-    const one = $('filter-one').value, two = $('filter-two').value;
-    const rows = data[type].filter(row=>{
-        let searchable = [row.id,row.name,row.code,row.airportCode];
-        if (type==='cities' && ((one && row.country!==one) || (two && row.continent!==two))) return false;
-        if (type==='flights') {
-            if (one && row.airlineId!==one) return false;
-            searchable = [row.id,row.from,row.to,cityName(row.from),cityName(row.to),row.flightNumber];
+function updateWarehouseView() {
+    const n = cities.length;
+    $('warehouse-city-count').textContent = n;
+    $('warehouse-airline-count').textContent = data.airlines.length;
+    $('warehouse-matrix-size').textContent = n+' × '+n;
+    const airportsByAirline = new Map(data.airlines.map(airline => [airline.id,new Set()]));
+    for (const flight of data.flights) {
+        if (!flight.active) continue;
+        const airports = airportsByAirline.get(flight.airlineId);
+        if (airports) airports.add(flight.from).add(flight.to);
+    }
+    const list = $('warehouse-airlines');
+    list.replaceChildren();
+    for (const airline of data.airlines) {
+        const item = document.createElement('li');
+        const badge = document.createElement('span');
+        badge.className = 'airline-badge';
+        badge.textContent = airline.code || airline.name.replace(/[^\p{L}\p{N}]/gu,'').slice(0,2).toUpperCase() || '✈';
+        badge.setAttribute('aria-hidden','true');
+        const info = document.createElement('div');
+        const name = document.createElement('strong');
+        const count = document.createElement('small');
+        name.textContent = airline.name;
+        count.textContent = airportsByAirline.get(airline.id).size+' thành phố có chuyến bay';
+        info.append(name,count);
+        item.append(badge,info);
+        if (airportsByAirline.get(airline.id).size) {
+            const active = document.createElement('span');
+            active.className = 'airline-active';
+            active.textContent = '✓';
+            active.setAttribute('aria-hidden','true');
+            item.append(active);
         }
-        return searchable.join(' ').toLocaleLowerCase('vi-VN').includes(query);
-    });
-    if (type==='flights' && $('sort-price').value) rows.sort((a,b)=>(a.price-b.price)*Number($('sort-price').value));
-    const pageCount = Math.max(1,Math.ceil(rows.length/pageSize));
-    dataPage=Math.min(dataPage,pageCount-1);
-    $('data-page').textContent = (dataPage+1)+' / '+pageCount+' · '+rows.length+' bản ghi';
-    $('data-prev').disabled = dataPage===0;
-    $('data-next').disabled = dataPage===pageCount-1;
-    $('data-table').replaceChildren(rows.length ? table([...fields[type].map(field=>labels[field]),'Thao tác'],
-        rows.slice(dataPage*pageSize,(dataPage+1)*pageSize).map(row=>{
-            const controls = element('div',null);
-            const actions = [['edit','Sửa'],['delete','Xóa']];
-            if (type==='flights') actions.push(['toggle',row.active?'Tạm ngừng':'Kích hoạt']);
-            for (const [action,label] of actions) controls.append(element('button',label,{class:'secondary','data-operation':action,'data-id':row.id}));
-            return [...fields[type].map(field=>{
-                if (field==='price') return money(row[field]);
-                if (field==='active') return row[field]?'Có':'Không';
-                if (field==='airlineId') return airlineName(row[field]);
-                return row[field] === '' ? '—' : row[field];
-            }),controls];
-        })) : element('p','Không có bản ghi phù hợp.'));
-}
-function openEditor(row = null) {
-    editor={type,row};
-    $('editor-title').textContent = row ? 'Chỉnh sửa '+row.id : 'Thêm bản ghi';
-    $('edit-error').textContent = '';
-    $('editor-fields').replaceChildren(...fields[type].map(field=>{
-        const label = element('label',labels[field]);
-        let input = element('input',null,{name:field});
-        const value = row?.[field];
-        if (['from','to','airlineId','active'].includes(field)) {
-            input=element('select',null,{name:field});
-            const choices = field==='active' ? [['true','Có'],['false','Không']] :
-                (field==='airlineId'?data.airlines:data.cities).map(item=>[item.id,item.name+' ('+item.id+')']);
-            options(input,choices,String(value ?? ''));
-        } else {
-            input.value=value ?? (field==='color'?'#3685ff':'');
-            input.required = type!=='flights' || ['id','price'].includes(field);
-            if (field==='id' && row) input.readOnly=true;
-            if (field==='price') input.inputMode='numeric';
-        }
-        label.append(input);
-        return label;
-    }));
-    $('editor').showModal();
-}
-
-function showPage() {
-    const target = location.hash.slice(1);
-    const next = pages.includes(target) ? target : 'home';
-    if (next!==page && page==='simulation') playback.pause();
-    page=next;
-    for (const id of pages) $(id).hidden=id!==page;
-    for (const link of document.querySelectorAll('nav a')) {
-        if (link.hash==='#'+page) link.setAttribute('aria-current','page');
-        else link.removeAttribute('aria-current');
+        list.append(item);
     }
-    if (data) refreshMap();
-}
-
-function wireSearch() {
-    $('query').onsubmit = event=>{
-        event.preventDefault();
-        try {
-            notice();
-            result=solve(data.flights,selectedAirlines());
-            renderJourney($('result'),result,true);
-            refreshMap();
-        } catch(error) { $('result').textContent=error.message; }
-    };
-    $('query').onchange = invalidate;
-    $('show-network').onchange = refreshMap;
-    $('sim-controls').onclick = event=>{
-        const action=event.target.dataset.action;
-        if (action==='start') startSimulation();
-        else if (action==='play') playback.play(Number($('speed').value));
-        else if (action==='pause') playback.pause();
-        else if (action) playback.move(action);
-    };
-    $('speed').onchange = ()=>{
-        if (!$('sim-controls').querySelector('[data-action=pause]').disabled) {
-            playback.pause();
-            playback.play(Number($('speed').value));
-        }
-    };
-}
-
-function wireData() {
-    $('data-tabs').onclick = event=>{
-        if (!event.target.dataset.type) return;
-        type=event.target.dataset.type;
-        dataPage=0;
-        $('data-search').value=$('filter-one').value=$('filter-two').value=$('sort-price').value='';
-        $('import-report').replaceChildren();
-        $('import-form').reset();
-        updateFilters();
-    };
-    for (const id of ['data-search','filter-one','filter-two','sort-price']) {
-        $(id).oninput = ()=>{ dataPage=0; renderData(); };
+    if (!data.airlines.length) {
+        const empty = document.createElement('li');
+        empty.textContent = 'Chưa có hãng hàng không.';
+        list.append(empty);
     }
-    $('data-next').onclick = ()=>{ dataPage++; renderData(); };
-    $('data-prev').onclick = ()=>{ dataPage--; renderData(); };
-    $('new-record').onclick = ()=>openEditor();
-    $('close-editor').onclick = ()=>$('editor').close();
-    $('edit-form').onsubmit = event=>{
-        event.preventDefault();
-        const {type:editType,row}=editor;
-        const values=Object.fromEntries(new FormData(event.target));
-        const current={...data,[editType]:data[editType].filter(item=>item!==row)};
-        const checked=inspectRows(editType,[values],current,false);
-        try {
-            if (checked.errors.length) throw Error(checked.errors[0]);
-            const item=checked.records[0];
-            const rows=row ? data[editType].map(old=>old===row?item:old) : [...data[editType],item];
-            commit({...data,[editType]:rows});
-            $('editor').close();
-            notice('Đã lưu bản ghi '+item.id+'.');
-        } catch(error) { $('edit-error').textContent='Không lưu được. '+error.message; }
-    };
-    $('data-table').onclick = event=>{
-        const {operation,id}=event.target.dataset;
-        if (!operation) return;
-        const row=data[type].find(item=>item.id===id);
-        if (operation==='edit') { openEditor(row); return; }
-        if (operation==='delete' && !confirm('Xóa bản ghi '+id+'?')) return;
-        try {
-            if (operation==='delete') {
-                const referenced = data.flights.some(f=>type==='cities'?(f.from===id || f.to===id):type==='airlines' && f.airlineId===id);
-                if (referenced) throw Error('Cần xử lý các chuyến bay đang tham chiếu bản ghi này.');
-            }
-            const rows=operation==='delete' ? data[type].filter(item=>item!==row) :
-                data[type].map(item=>item===row?{...item,active:!item.active}:item);
-            commit({...data,[type]:rows});
-            notice('Đã cập nhật '+id+'.');
-        } catch(error) { notice('Không lưu được. '+error.message); }
-    };
-    $('import-form').onsubmit = async event=>{
-        event.preventDefault();
-        const target=type, file=$('import-file').files[0], replace=$('import-mode').value==='replace';
-        const report=$('import-report');
-        try {
-            const rows=parseImport(await file.text(),target,/\.csv$/i.test(file.name));
-            if (target!==type) return;
-            const checked=inspectRows(target,rows,data,replace);
-            report.replaceChildren(element('p','Hợp lệ '+checked.records.length+' · Không hợp lệ '+checked.errors.length));
-            for (const message of checked.errors) report.append(element('div',message));
-            if (checked.errors.length) return;
-            commit({...data,[target]:replace ? checked.records : [...data[target],...checked.records]});
-            report.append(element('p','Đã lưu dữ liệu nhập.'));
-            event.target.reset();
-        } catch(error) { report.append(element('p','Không nhập được. '+error.message)); }
-    };
-    $('export-data').onclick = ()=>{
-        const url=URL.createObjectURL(new Blob([JSON.stringify(data[type],null,4)],{type:'application/json'}));
-        const link=element('a',null,{href:url,download:type+'.json'});
-        link.click();
-        setTimeout(()=>URL.revokeObjectURL(url),1000);
-    };
-    $('reset-data').onclick = async ()=>{
-        if (!confirm('Khôi phục toàn bộ dữ liệu mặc định?')) return;
-        try { defaults ||= await loadDefaults(); commit(defaults); notice('Đã khôi phục dữ liệu mặc định.'); }
-        catch(error) { notice('Không thể khôi phục dữ liệu. '+error.message); }
-    };
+    $('clear-warehouse').disabled = !n && !data.airlines.length;
+    if (!$('matrix-section').hidden) renderMatrix(graph.w);
 }
 
-function summaryRows(entries) {
-    return entries.map(([label,path])=>[label,route(path),path ? money(path.totalCost) : '—',path?.legs ?? '—',path?.stops ?? '—']);
-}
-function showComparison(target, entries) {
-    target.replaceChildren(table(['Phương án','Hành trình','Tổng chi phí','Số chặng','Quá cảnh'],summaryRows(entries)));
-}
-function wireExperiments() {
-    $('compare').onsubmit = event=>{
-        event.preventDefault();
-        const a=$('compare-a').value,b=$('compare-b').value;
-        try {
-            if (!a || !b || a===b) throw Error('Hãy chọn hai hãng khác nhau.');
-            showComparison($('compare-result'),[[airlineName(a),solve(data.flights,[a]).path],
-                [airlineName(b),solve(data.flights,[b]).path],['Cả hai hãng',solve(data.flights,[a,b]).path]]);
-        } catch(error) { $('compare-result').textContent=error.message; }
-    };
-    function updateScenario() {
-        const price=$('scenario-type').value==='price';
-        $('scenario-price-label').hidden=!price;
-        $('scenario-price').required=price;
-        $('scenario-result').replaceChildren();
+function useWarehouse(next) {
+    const selected = ['start','end'].map(id => cities[$(id).value]?.airportCode);
+    data = next;
+    cities = data.cities;
+    graph = buildGraph(cities, data.flights);
+    for (const [index,id] of ['start','end'].entries()) {
+        const select = $(id);
+        select.replaceChildren();
+        if (!cities.length) select.add(new Option('Chưa có thành phố', ''));
+        cities.forEach((city,i) => select.add(new Option(cityLabel(city),i)));
+        const preferred = selected[index] || (index === 0 ? 'SGN' : 'CDG');
+        const selectedIndex = cities.findIndex(city => city.airportCode === preferred);
+        select.selectedIndex = selectedIndex < 0 ? Math.min(index,cities.length ? cities.length-1 : 0) : selectedIndex;
+        select.disabled = cities.length < 2;
     }
-    $('scenario-type').onchange=updateScenario;
-    $('reset-scenario').onclick=()=>{ $('scenario').reset(); updateScenario(); };
-    $('scenario').onsubmit=event=>{
-        event.preventDefault();
-        const target=$('scenario-result');
-        try {
-            const id=$('scenario-flight').value;
-            if (!id) throw Error('Hãy chọn một chuyến bay đang hoạt động.');
-            const airlines=selectedAirlines();
-            const priceChange=$('scenario-type').value==='price';
-            const change=priceChange ? {price:parsePrice($('scenario-price').value)} : {active:false};
-            if (change.price > Math.floor(Number.MAX_SAFE_INTEGER/Math.max(1,data.cities.length))) throw Error('Giá vé quá lớn.');
-            const flights=data.flights.map(f=>f.id===id?{...f,...change}:{...f});
-            const before=solve(data.flights,airlines).path, after=solve(flights,airlines).path;
-            showComparison(target,[['Ban đầu',before],['Sau thay đổi',after]]);
-            const changed=JSON.stringify(before?.flights.map(f=>f.id))!==JSON.stringify(after?.flights.map(f=>f.id));
-            const difference=before&&after ? 'Chênh lệch chi phí (sau − trước) '+money(after.totalCost-before.totalCost)+'. ' : '';
-            target.append(element('p',difference+(changed?'Hành trình đã thay đổi.':'Hành trình giữ nguyên.')));
-            if (!airlines.includes(data.flights.find(f=>f.id===id).airlineId)) {
-                target.append(element('p','Chuyến bay đã chọn nằm ngoài bộ lọc hãng.'));
-            }
-        } catch(error) { target.textContent=error.message; }
-    };
+    $('find').disabled = $('swap').disabled = cities.length < 2;
+    reset();
+    updateWarehouseView();
 }
 
-async function init() {
-    window.addEventListener('hashchange',showPage);
-    showPage();
-    let recovery='';
-    try { data=loadSaved(); }
-    catch(error) { recovery='Không thể đọc dữ liệu đã lưu. '+error.message+' Đang dùng dữ liệu mặc định.'; }
+let pendingImport, importVersion = 0;
+function clearPreview(message = '') {
+    importVersion++;
+    pendingImport = null;
+    $('excel-file').value = '';
+    $('import-actions').hidden = true;
+    $('warehouse-status').textContent = message;
+}
+
+async function readExcel(file) {
+    if (!file) return;
+    clearPreview('Đang đọc '+file.name+'…');
+    const version = importVersion;
     try {
-        if (!data) { defaults=await loadDefaults(); data=defaults; }
-        wireSearch();
-        wireData();
-        wireExperiments();
-        refreshDataControls();
-        notice(recovery);
-    } catch(error) { notice('Không thể tải dữ liệu. '+error.message+' Hãy chạy website qua máy chủ HTTP tĩnh.'); }
+        if (!/\.xlsx$/i.test(file.name)) throw Error('Chỉ nhận tệp .xlsx.');
+        if (!globalThis.XLSX) throw Error('Không tải được thư viện đọc Excel.');
+        const bytes = await file.arrayBuffer();
+        if (version !== importVersion) return;
+        pendingImport = previewExcel(bytes,data,globalThis.XLSX);
+        const {newCities,newAirlines,updatedFlights} = pendingImport;
+        $('warehouse-status').textContent = file.name+' - '+newCities+' thành phố mới - '+newAirlines+
+            ' hãng mới - '+updatedFlights+' chặng cập nhật (gồm thêm, đổi giá hoặc gỡ).';
+        $('import-actions').hidden = false;
+    } catch (error) {
+        if (version === importVersion) clearPreview('Không đọc được Excel. '+error.message);
+    }
+}
+
+function commitWarehouse(next, message) {
+    try {
+        saveWarehouse(next);
+    } catch {
+        $('warehouse-status').textContent = 'Không lưu được kho dữ liệu. Bộ nhớ trình duyệt có thể bị chặn hoặc đã đầy.';
+        return;
+    }
+    useWarehouse(next);
+    clearPreview(message);
+}
+
+function init() {
+    try {
+        let warehouse = defaultWarehouse;
+        let storageMessage = '';
+        try { warehouse = loadWarehouse(); }
+        catch { storageMessage = 'Không đọc được kho đã lưu. Đang hiển thị dữ liệu mẫu.'; }
+        useWarehouse(warehouse);
+        $('open-matrix').disabled = false;
+        $('start').onchange = $('end').onchange = reset;
+        $('swap').onclick=()=> {
+            const temp=$('start').value;$('start').value=$('end').value;$('end').value=temp;reset();
+        };
+        $('tear-ticket').onclick=()=>setTicketTorn(!$('result-body').classList.contains('is-torn'));
+        $('query').onsubmit=event=>{event.preventDefault();search();};
+        $('close-route').onclick=()=>{
+            closeRoute();
+            $('find').focus();
+        };
+        $('play-flight').onclick=()=>playing?pause():play();
+        $('flight-progress').oninput=event=>{
+            progress = Number(event.target.value)/100;
+            lastLeg = -1;
+            pause();
+            renderFlight();
+        };
+        $('replay-flight').onclick=()=>{pause();progress=0;lastLeg=-1;renderFlight();play();};
+        const dialog = $('matrix-dialog');
+        $('open-matrix').onclick = () => {
+            updateWarehouseView();
+            dialog.showModal();
+        };
+        $('close-matrix').onclick = () => dialog.close();
+        function showMatrixView(open) {
+            $('warehouse-overview').hidden = open;
+            $('matrix-section').hidden = !open;
+            $('toggle-matrix').setAttribute('aria-expanded', String(open));
+            if (open) renderMatrix(graph.w);
+        }
+        dialog.addEventListener('close', () => {
+            showMatrixView(false);
+            clearPreview();
+        });
+        $('toggle-matrix').onclick = () => {
+            showMatrixView(true);
+            $('back-warehouse').focus();
+        };
+        $('back-warehouse').onclick = () => {
+            showMatrixView(false);
+            $('toggle-matrix').focus();
+        };
+        $('excel-file').onchange = event => readExcel(event.target.files[0]);
+        const drop = $('excel-drop');
+        drop.ondragover = event => { event.preventDefault(); drop.classList.add('dragging'); };
+        drop.ondragleave = () => drop.classList.remove('dragging');
+        drop.ondrop = event => {
+            event.preventDefault();
+            drop.classList.remove('dragging');
+            if (event.dataTransfer.files.length !== 1) {
+                clearPreview('Hãy thả một tệp .xlsx mỗi lần.');
+                return;
+            }
+            readExcel(event.dataTransfer.files[0]);
+        };
+        $('confirm-import').onclick = () => {
+            if (pendingImport) commitWarehouse(pendingImport.warehouse,'Đã lưu dữ liệu nhập vào kho.');
+        };
+        $('cancel-import').onclick = () => clearPreview('Đã hủy nhập Excel.');
+        $('restore-warehouse').onclick = () => {
+            if (confirm('Thay kho hiện tại bằng 17 thành phố và hai hãng mẫu?')) {
+                commitWarehouse(defaultWarehouse,'Đã khôi phục dữ liệu mẫu.');
+            }
+        };
+        $('clear-warehouse').onclick = () => {
+            if (confirm('Xóa toàn bộ thành phố, hãng và giá vé trong kho?')) {
+                commitWarehouse({cities:[],airlines:[],flights:[]},'Kho đã được xóa. Hãy chọn tệp Excel để nhập dữ liệu mới.');
+            }
+        };
+        if (storageMessage) $('warehouse-status').textContent = storageMessage;
+        if (cities.length > 1) search(false);
+    } catch(error) {
+        console.error(error);
+        setStatus('error','Không khởi tạo được kho dữ liệu. Hãy kiểm tra các tệp đi kèm index.html.');
+    }
 }
 init();
