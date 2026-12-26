@@ -144,8 +144,8 @@ body {
 .topbar { border-bottom-color:var(--border); position:relative; }
 .brand { color:var(--dark); }
 .sakura-branch { display:block; width:clamp(145px,17vw,220px); height:68px; object-fit:contain; object-position:right center; flex:none; }
-.dashboard { grid-template-columns:minmax(0,3fr) minmax(350px,2fr); gap:26px; padding-top:27px; }
-.hero { background:none; border-radius:0; }
+.dashboard { grid-template-columns:minmax(0,3fr) minmax(350px,2fr); gap:26px; padding-top:27px; align-items:start; }
+.hero { background:none; border-radius:0; justify-content:flex-start; padding-top:0; margin-top:0; }
 .hero-copy { padding:10px 0 0; }
 .hero h1 { color:#54283e; font-family:Arial,"Segoe UI",sans-serif; font-size:clamp(34px,4.45vw,65px); font-weight:800; line-height:1.12; margin:0 0 10px; }
 .hero h1 em { font:inherit; font-size:.92em; font-weight:650; color:var(--rose); }
