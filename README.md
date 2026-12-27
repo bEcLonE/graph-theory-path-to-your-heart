@@ -1,20 +1,27 @@
 # PathToYourHeart
 
-Tìm giá bay thấp nhất bằng Dijkstra trên ma trận kề có trọng số. Website dùng HTML, CSS và JavaScript.
+Server C++ tìm đường bay rẻ nhất bằng Dijkstra trên ma trận kề, quản lý kho dữ liệu và kiểm tra dữ liệu nhập. Giao diện dùng HTML, CSS và JavaScript để gọi API, vẽ mô phỏng và đọc tệp Excel bằng SheetJS.
 
-[Mở bản demo PathToYourHeart trên GitHub Pages](https://beclone.github.io/graph-theory-path-to-your-heart/)
+## Chạy server local trên Windows
 
-## Mở website
+**Từ bản Release:** Giải nén [PathToYourHeart.zip](Release/PathToYourHeart.zip) vào một thư mục có quyền ghi rồi chạy `PathToYourHeart.exe`. Giữ cửa sổ server mở khi dùng website.
 
-Mở `Source/index.html` trực tiếp trong trình duyệt hoặc bằng Live Server trong VS Code.
+**Từ mã nguồn:** Cài MinGW-w64 có `g++` hỗ trợ C++17. Mở PowerShell tại thư mục gốc và chạy:
 
-Kho đã sửa được lưu trong localStorage. Khả năng lưu khi mở tệp trực tiếp phụ thuộc vào trình duyệt. Kho ở địa chỉ Live Server dùng vùng lưu trữ riêng.
+```powershell
+g++ -std=c++17 -O2 -static -o Source/PathToYourHeart.exe Source/cpp/server.cpp -lws2_32 -lshell32
+.\Source\PathToYourHeart.exe
+```
+
+Server tự mở trình duyệt. Nếu cần mở thủ công, dùng địa chỉ in trong terminal. Cổng mặc định là [127.0.0.1:8080](http://127.0.0.1:8080). Nếu cổng đang bận, server thử cổng tiếp theo. Nhấn Ctrl+C để dừng.
+
+Kho đã chỉnh sửa được lưu trong `data/warehouse.json` cạnh tệp `index.html` mà server phục vụ.
 
 ## Cấu trúc thư mục
 
 - [Document](Document/) ghi danh sách tài liệu cần bổ sung.
-- [Source](Source/) chứa mã nguồn website và kiểm thử.
-- [Release](Release/) chứa bản chạy đóng gói. Giải nén [PathToYourHeart.zip](Release/PathToYourHeart.zip) rồi mở index.html trong thư mục vừa giải nén.
+- [Source](Source/) chứa server C++, giao diện, dữ liệu mẫu và kiểm thử.
+- [Release](Release/) chứa bản chạy Windows và các tài nguyên website cần thiết.
 
 ## Quản lý kho dữ liệu
 
@@ -33,6 +40,11 @@ Chọn điểm đi, điểm đến rồi bấm **Tìm chuyến bay rẻ nhất**
 
 ## Thuật toán và kiểm thử
 
-`Source/js/dijkstra.js` quét các đỉnh chưa chốt để chọn đỉnh có chi phí nhỏ nhất, rồi duyệt hàng tương ứng trong ma trận. Độ phức tạp O(n²). Chạy `node Source/tests/test.js` để đối chiếu 289 cặp trong dữ liệu mẫu. Node chỉ phục vụ kiểm thử.
+`Source/cpp/dijkstra.hpp` quét các đỉnh chưa chốt để chọn đỉnh có chi phí nhỏ nhất, rồi duyệt hàng tương ứng trong ma trận. Độ phức tạp O(n²). Chạy các bài kiểm thử C++ từ thư mục gốc:
+
+```powershell
+g++ -std=c++17 -O2 -static -o Source/tests/test.exe Source/tests/test.cpp
+.\Source\tests\test.exe
+```
 
 SheetJS Community Edition 0.20.3 được lưu trong `Source/vendor` cùng giấy phép.

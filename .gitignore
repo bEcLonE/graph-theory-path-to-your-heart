@@ -2,3 +2,7 @@
 Thumbs.db
 __pycache__/
 .vscode/
+
+/Source/PathToYourHeart.exe
+/Source/tests/test.exe
+/Source/data/warehouse.json
