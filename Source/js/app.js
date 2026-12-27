@@ -157,7 +157,7 @@ function openRoute() {
     pause(); progress = 0; lastLeg = -1;
     $('route-title').textContent = cities[startIndex].name + ' → ' + cities[endIndex].name;
     $('route-summary').textContent = result.path.map(i => cities[i].airportCode).join('  →  ') + ' - ' + money(result.total);
-    $('detail-total').textContent = money(result.total);
+    $('detail-total').textContent = 'Tổng: ' + money(result.total);
     $('leg-list').replaceChildren();
     result.legs.forEach((legInfo, k) => {
         const row = document.createElement('div');
