@@ -1,8 +1,6 @@
 # PathToYourHeart
 
-Tìm giá bay thấp nhất bằng Dijkstra trên ma trận kề có trọng số.
-
-- **Website (GitHub Pages):** https://beclone.github.io/graph-theory-path-to-your-heart/
+Tìm giá bay thấp nhất bằng Dijkstra trên ma trận kề có trọng số. Website dùng HTML, CSS và JavaScript.
 
 ## Mở website
 
