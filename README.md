@@ -2,6 +2,8 @@
 
 Tìm giá bay thấp nhất bằng Dijkstra trên ma trận kề có trọng số. Website dùng HTML, CSS và JavaScript.
 
+[Mở bản demo PathToYourHeart trên GitHub Pages](https://beclone.github.io/graph-theory-path-to-your-heart/)
+
 ## Mở website
 
 Giải nén toàn bộ bản ZIP và mở `Source/index.html` bằng trình duyệt. Có thể dùng VS Code Live Server nếu muốn. SheetJS và dữ liệu mẫu nằm trong dự án. Kho đã sửa được lưu trong localStorage của trình duyệt. Khả năng lưu khi mở tệp trực tiếp phụ thuộc vào trình duyệt, và kho ở địa chỉ Live Server là một kho lưu trữ riêng.
