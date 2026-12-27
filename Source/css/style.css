@@ -119,6 +119,8 @@ progress::-moz-progress-bar { background: #bf5f86; }
 .dijkstra-updates :is(th, td) { padding:7px 12px; border-bottom:1px solid var(--table-line); }
 .dijkstra-updates :is(th, td):not(:last-child) { border-right:1px solid var(--table-line); }
 .dijkstra-updates tbody tr:last-child td { border-bottom:0; }
+#expanded-cost-slot:not(:has(.dijkstra-updates:not([hidden]))) { display:none; }
+#expanded-cost-slot .dijkstra-updates { margin:12px 0 0; }
 .dijkstra-updates :is(th, td):not(:first-child) { text-align: right; }
 table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
 th,td { padding: 10px 12px; text-align: left; white-space: nowrap; border-bottom: 1px solid #f3e4eb; }
@@ -212,9 +214,10 @@ select,#swap { background:#faf2eb; border-color:var(--border); }
     }
     .expanded-route .route-visual { overflow:auto; }
     .expanded-route #route-details {
-        display:grid; grid-template-rows:auto minmax(0,1fr);
+        display:grid; grid-template-rows:auto minmax(0,auto) auto; align-content:start;
         min-height:0; container-type:inline-size;
     }
+    .expanded-route #expanded-cost-slot .dijkstra-updates { max-height:min(220px, 30dvh); }
     .expanded-route .leg-list { align-content:start; min-height:0; overflow:auto; scrollbar-gutter:stable; }
     .expanded-route .leg {
         grid-template-columns:26px minmax(0,1fr) auto minmax(0,1fr) minmax(94px,auto);

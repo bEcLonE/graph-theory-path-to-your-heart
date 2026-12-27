@@ -252,6 +252,8 @@ function setupRouteExpansion() {
     const home = view.parentElement;
     const expanded = $('expanded-route');
     const button = $('expand-route');
+    const costs = $('dijkstra-updates');
+    const costHome = costs.parentElement;
 
     button.onclick = () => {
         if (expanded.open) {
@@ -260,6 +262,7 @@ function setupRouteExpansion() {
         }
         // Di chuyển chính khung đang chạy để giữ canvas, tiến độ và các nút điều khiển.
         expanded.style.setProperty('--route-map-width', view.querySelector('.map-box').offsetWidth + 'px');
+        if (!$('route-details').hidden) $('expanded-cost-slot').append(costs);
         expanded.append(view);
         button.setAttribute('aria-expanded', 'true');
         button.setAttribute('aria-label', 'Thu nhỏ khung hành trình');
@@ -269,6 +272,7 @@ function setupRouteExpansion() {
         button.focus({ preventScroll: true });
     };
     expanded.addEventListener('close', () => {
+        costHome.append(costs);
         home.append(view);
         button.setAttribute('aria-expanded', 'false');
         button.setAttribute('aria-label', 'Phóng to khung hành trình');
