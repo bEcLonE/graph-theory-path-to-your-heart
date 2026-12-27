@@ -42,6 +42,8 @@ Chọn điểm đi, điểm đến rồi bấm **Tìm chuyến bay rẻ nhất**
 
 ## Thuật toán và kiểm thử
 
+Với kho có dưới 30 cạnh có hướng, tìm một chuyến bay rồi chọn **Mô phỏng Dijkstra** ngay trong khung **Hành trình của bạn**. Dùng nút chuyển bước hoặc thanh trượt để xem sân bay vừa chốt, chặng vừa cập nhật và chi phí tạm tính trên bản đồ. Mỗi chặng có giá trong ma trận kề tổng hợp tính là một cạnh, trừ các ô đường chéo. Hai chiều bay tính riêng. Từ 30 cạnh trở lên, chức năng tìm đường vẫn hoạt động.
+
 `Source/cpp/dijkstra.hpp` quét các đỉnh chưa chốt để chọn đỉnh có chi phí nhỏ nhất, rồi duyệt hàng tương ứng trong ma trận. Độ phức tạp O(n²). Chạy các bài kiểm thử C++ từ thư mục gốc:
 
 ```powershell

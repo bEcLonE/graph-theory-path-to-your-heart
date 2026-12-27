@@ -11,9 +11,13 @@
     <script defer src="js/app.js"></script>
 </head>
 <body>
+<div class="sakura-fall" aria-hidden="true">
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+</div>
 <main class="shell">
     <header class="topbar">
-        <a class="brand" href="#" aria-label="PathToYourHeart, trang chủ">
+        <a class="brand" id="go-home" href="./" aria-label="PathToYourHeart, tải lại trang chủ">
             <img class="brand-logo" src="assets/path-to-your-heart-logo.png" alt="">
         </a>
         <nav aria-label="Điều hướng">
@@ -38,29 +42,57 @@
                     <span class="scene-cloud cloud-right"></span>
                     <span class="scene-plane"></span>
                 </div>
-                <div class="sakura-fall" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
             </div>
             <section id="route-view" class="card route-view" aria-labelledby="route-title" hidden>
     <div class="dialog-header">
         <div><span class="eyebrow"><span class="flower">✿</span> HÀNH TRÌNH CỦA BẠN</span><h2 id="route-title" tabindex="-1">Lộ trình tối ưu</h2><p id="route-summary"></p></div>
-        <button class="outline" id="close-route" type="button">Về sân bay</button>
+        <div class="route-actions">
+            <button class="outline route-expand" id="expand-route" type="button"
+                aria-label="Phóng to khung hành trình" title="Phóng to" aria-haspopup="dialog"
+                aria-controls="expanded-route" aria-expanded="false">
+                <svg class="expand-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5m0 8v5h-5M3 16v5h5"/></svg>
+                <svg class="shrink-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h5V3m8 0v5h5m0 8h-5v5m-8 0v-5H3"/></svg>
+            </button>
+            <button class="outline" id="close-route" type="button">Về sân bay</button>
+        </div>
     </div>
     <section id="flight-panel" class="dialog-content">
+      <div class="route-visual">
         <div class="map-header">
-            <div><h3>Bản đồ hành trình</h3><p id="flight-status" aria-live="polite">Chuẩn bị cất cánh</p></div>
+            <div><h3 id="map-title">Bản đồ hành trình</h3><p id="flight-status" aria-live="polite">Chuẩn bị cất cánh</p></div>
+            <button class="outline" id="open-dijkstra" type="button" aria-pressed="false" hidden>Mô phỏng Dijkstra</button>
         </div>
         <div class="map-box">
             <canvas id="map" width="1000" height="430" aria-label="Bản đồ minh họa với máy bay di chuyển qua các điểm dừng"></canvas>
-            <div class="map-legend"><span><i class="line"></i> Đường đi tối ưu</span><span><i class="dot"></i> Sân bay</span></div>
+            <div class="map-legend" id="flight-legend"><span><i class="line"></i> Đường đi tối ưu</span><span><i class="dot"></i> Sân bay</span></div>
+            <div class="map-legend dijkstra-legend" id="dijkstra-legend" hidden><span><i class="dot"></i> Đỉnh vừa chốt</span><span id="dijkstra-edge-legend"><i class="line"></i> Chặng vừa cập nhật</span><span id="dijkstra-path-legend" hidden><i class="line"></i> Đường đi tối ưu</span></div>
         </div>
-        <div class="playback">
+        <div class="playback" id="flight-controls">
             <button id="play-flight" class="primary compact" type="button">Ⅱ Tạm dừng</button>
             <button id="replay-flight" class="outline" type="button">↻ Phát lại</button>
             <input id="flight-progress" type="range" min="0" max="100" value="0" aria-label="Tiến độ chuyến bay">
             <span id="percent">0%</span>
         </div>
-        <div class="leg-heading"><h3>Chi tiết lộ trình</h3><strong id="detail-total"></strong></div>
-        <div id="leg-list" class="leg-list"></div>
+        <div id="dijkstra-controls" hidden>
+            <div class="playback dijkstra-controls">
+                <button class="outline" id="dijkstra-prev" type="button">Bước trước</button>
+                <label for="dijkstra-step" id="dijkstra-step-label">Bước 0</label>
+                <input id="dijkstra-step" type="range" min="0" value="0">
+                <button class="outline" id="dijkstra-next" type="button">Bước sau</button>
+            </div>
+            <div class="table-wrap dijkstra-updates" id="dijkstra-updates" tabindex="0" aria-label="Chi phí vừa cập nhật" hidden>
+                <table>
+                    <caption>Chi phí vừa cập nhật</caption>
+                    <thead><tr><th scope="col">Chặng</th><th scope="col">Trước (₫)</th><th scope="col">Sau (₫)</th></tr></thead>
+                    <tbody id="dijkstra-update-rows"></tbody>
+                </table>
+            </div>
+        </div>
+      </div>
+        <div id="route-details">
+            <div class="leg-heading"><h3>Chi tiết lộ trình</h3><strong id="detail-total"></strong></div>
+            <div id="leg-list" class="leg-list"></div>
+        </div>
     </section>
 </section>
         </section>
@@ -79,6 +111,7 @@
                     <div class="select-wrap"><span class="location-pin" aria-hidden="true">♥</span><select id="end" required disabled><option>Đang tải...</option></select></div>
                     <button class="primary" id="find" type="submit" disabled><span aria-hidden="true">⌕</span> Tìm chuyến bay rẻ nhất</button>
                 </form>
+                <p class="note" id="dijkstra-limit" hidden></p>
             </section>
 
             <section class="result" id="result" data-state="idle" aria-label="Kết quả tìm kiếm">
@@ -117,6 +150,8 @@
 </main>
 
 
+
+<dialog id="expanded-route" class="dialog expanded-route" aria-labelledby="route-title"></dialog>
 
 <dialog id="matrix-dialog" class="dialog matrix-dialog" aria-labelledby="warehouse-title">
     <header class="dialog-header warehouse-header">

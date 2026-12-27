@@ -165,10 +165,39 @@ static Json handleSearch(const AppState& state, const Json& body) {
         return err;
     }
 
-    DijkstraResult dr = dijkstra(state.graph.w, start, end);
+    // Một ô ngoài đường chéo có giá hữu hạn là một cạnh có hướng.
+    size_t edgeCount = 0;
+    for (int from = 0; from < n; ++from) {
+        for (int to = 0; to < n; ++to) {
+            if (from != to && state.graph.w[from][to] < INF_COST) ++edgeCount;
+        }
+    }
+    std::vector<DijkstraStep> steps;
+    DijkstraResult dr = dijkstra(state.graph.w, start, end, edgeCount < 30 ? &steps : nullptr);
     Json res = Json::object();
     res["ok"] = true;
     res["reachable"] = dr.reachable();
+    res["edgeCount"] = edgeCount;
+    if (!steps.empty()) {
+        Json trace = Json::array();
+        for (const auto& step : steps) {
+            Json distances = Json::array();
+            Json predecessors = Json::array();
+            Json visited = Json::array();
+            for (int i = 0; i < n; ++i) {
+                distances.push_back(step.distances[i] == INF_COST ? Json(nullptr) : Json(step.distances[i]));
+                predecessors.push_back(Json(step.predecessors[i]));
+                visited.push_back(Json(static_cast<bool>(step.visited[i])));
+            }
+            Json row = Json::object();
+            row["selected"] = step.selected;
+            row["distances"] = std::move(distances);
+            row["predecessors"] = std::move(predecessors);
+            row["visited"] = std::move(visited);
+            trace.push_back(std::move(row));
+        }
+        res["steps"] = std::move(trace);
+    }
 
     if (!dr.reachable()) {
         res["path"] = Json::array();

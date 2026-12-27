@@ -13,8 +13,16 @@ struct DijkstraResult {
     bool reachable() const { return total < INF_COST && !path.empty(); }
 };
 
+struct DijkstraStep {
+    int selected;
+    std::vector<int64_t> distances;
+    std::vector<int> predecessors;
+    std::vector<bool> visited;
+};
+
 // Dijkstra cơ bản: quét đỉnh chưa chốt rồi duyệt một hàng của ma trận.
-inline DijkstraResult dijkstra(const std::vector<std::vector<int64_t>>& w, int start, int end) {
+inline DijkstraResult dijkstra(const std::vector<std::vector<int64_t>>& w, int start, int end,
+                               std::vector<DijkstraStep>* steps = nullptr) {
     const int n = static_cast<int>(w.size());
     if (start < 0 || start >= n || end < 0 || end >= n) {
         return {};
@@ -24,6 +32,7 @@ inline DijkstraResult dijkstra(const std::vector<std::vector<int64_t>>& w, int s
     std::vector<int> prev(n, -1);
     std::vector<bool> visited(n, false);
     dist[start] = 0;
+    if (steps) steps->push_back({-1, dist, prev, visited});
 
     for (int step = 0; step < n; ++step) {
         int u = -1;
@@ -32,8 +41,12 @@ inline DijkstraResult dijkstra(const std::vector<std::vector<int64_t>>& w, int s
                 u = i;
             }
         }
-        if (u == -1 || u == end) break;
+        if (u == -1) break;
         visited[u] = true;
+        if (u == end) {
+            if (steps) steps->push_back({u, dist, prev, visited});
+            break;
+        }
 
         for (int v = 0; v < n; ++v) {
             if (w[u][v] >= INF_COST) continue;
@@ -43,6 +56,8 @@ inline DijkstraResult dijkstra(const std::vector<std::vector<int64_t>>& w, int s
                 prev[v] = u;
             }
         }
+        // Ghi trạng thái sau khi đã xét các chặng đi từ đỉnh vừa chốt.
+        if (steps) steps->push_back({u, dist, prev, visited});
     }
 
     // Lần theo mảng đỉnh trước để dựng lại đường đi.

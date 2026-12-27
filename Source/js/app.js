@@ -5,7 +5,9 @@ const number = value => value === null || value === Infinity ? '∞' : new Intl.
 let stateData = { cities: [], airlines: [], matrix: [], ticketAirlines: [] };
 let cities = [];
 let result = null, startIndex = 0, endIndex = 0;
+let dijkstraRun = null, searchVersion = 0;
 let frame = 0, progress = 0, previousTime = 0, playing = false, lastLeg = -1;
+let flowerTail = 0;
 
 async function apiJson(url, options = {}) {
     const resp = await fetch(url, {
@@ -30,6 +32,10 @@ function setStatus(state, message) {
 }
 
 function reset() {
+    searchVersion++;
+    dijkstraRun = null;
+    $('open-dijkstra').hidden = true;
+    $('dijkstra-limit').hidden = true;
     closeRoute();
     result = null;
     $('start').removeAttribute('aria-invalid');
@@ -47,6 +53,10 @@ function setTicketTorn(torn) {
 
 async function search(showSimulation = true) {
     if ($('find').disabled) return;
+    const version = ++searchVersion;
+    dijkstraRun = null;
+    $('open-dijkstra').hidden = true;
+    $('dijkstra-limit').hidden = true;
     closeRoute();
     startIndex = Number($('start').value);
     endIndex = Number($('end').value);
@@ -62,13 +72,27 @@ async function search(showSimulation = true) {
             method: 'POST',
             body: JSON.stringify({ start: startIndex, end: endIndex })
         });
+        if (version !== searchVersion) return;
+        if (res.steps?.length) {
+            dijkstraRun = res;
+            dijkstraRun.airports = [];
+            res.steps.at(-1).distances.forEach((cost, i) => {
+                if (cost !== null || i === endIndex) dijkstraRun.airports.push(i);
+            });
+            $('open-dijkstra').hidden = false;
+        } else if (res.edgeCount >= 30) {
+            $('dijkstra-limit').textContent = 'Kho có ' + res.edgeCount + ' cạnh. Mô phỏng Dijkstra chỉ mở khi có dưới 30 cạnh.';
+            $('dijkstra-limit').hidden = false;
+        }
         if (!res.reachable || !res.path || res.path.length === 0) {
             result = null;
             setStatus('empty', 'Không có đường bay nối hai thành phố trong ma trận đang dùng.');
+            if (showSimulation && dijkstraRun) openRoute();
             return;
         }
         result = res;
     } catch (err) {
+        if (version !== searchVersion) return;
         result = null;
         setStatus('error', err.message);
         return;
@@ -99,8 +123,70 @@ async function search(showSimulation = true) {
     if (showSimulation) openRoute();
 }
 
+function renderDijkstra(index) {
+    const steps = dijkstraRun.steps;
+    const step = steps[index];
+    const selected = cities[step.selected]?.airportCode;
+    const previous = steps[index - 1];
+    const last = index === steps.length - 1;
+    $('dijkstra-step').value = index;
+    $('dijkstra-step-label').textContent = 'Bước ' + index + ' / ' + (steps.length - 1);
+    $('dijkstra-prev').disabled = index === 0;
+    $('dijkstra-next').disabled = last;
+
+    let status = selected ? 'Chốt ' + selected + ' với chi phí ' + money(step.distances[step.selected]) + '.' :
+        'Khởi tạo: chi phí ở điểm xuất phát là 0, các đỉnh còn lại là ∞.';
+    if (last) {
+        status += dijkstraRun.reachable ?
+            ' Lộ trình tối ưu: ' + dijkstraRun.path.map(i => cities[i].airportCode).join(' → ') + '.' :
+            ' Không còn đỉnh nào đến được. Không tìm thấy đường bay tới đích.';
+    }
+    $('flight-status').textContent = status;
+    const updates = [];
+    if (previous) {
+        step.distances.forEach((cost, i) => {
+            if (previous.distances[i] !== cost) {
+                const row = document.createElement('tr');
+                for (const value of [selected + ' → ' + cities[i].airportCode, number(previous.distances[i]), number(cost)]) {
+                    const cell = document.createElement('td');
+                    cell.textContent = value;
+                    row.append(cell);
+                }
+                updates.push(row);
+            }
+        });
+    }
+    $('dijkstra-update-rows').replaceChildren(...updates);
+    $('dijkstra-updates').hidden = updates.length === 0;
+    $('dijkstra-edge-legend').hidden = updates.length === 0;
+    $('dijkstra-path-legend').hidden = !last || !dijkstraRun.reachable;
+    drawMap($('map'), cities, dijkstraRun.path, 0, {
+        airports: dijkstraRun.airports,
+        trace: { step, previous, optimal: last ? dijkstraRun.path : [], format: number }
+    });
+}
+
+function showRouteMode(dijkstraMode) {
+    pause();
+    $('map-title').textContent = dijkstraMode ? 'Mô phỏng Dijkstra' : 'Bản đồ hành trình';
+    $('open-dijkstra').setAttribute('aria-pressed', String(dijkstraMode));
+    $('open-dijkstra').textContent = dijkstraMode ? 'Xem hành trình bay' : 'Mô phỏng Dijkstra';
+    $('open-dijkstra').hidden = !dijkstraRun || !result;
+    $('map').setAttribute('aria-label', dijkstraMode ? 'Bản đồ các bước Dijkstra' : 'Bản đồ minh họa hành trình bay');
+    $('flight-legend').hidden = $('flight-controls').hidden = dijkstraMode;
+    $('dijkstra-legend').hidden = $('dijkstra-controls').hidden = !dijkstraMode;
+    if (dijkstraMode) {
+        for (const leg of $('leg-list').children) leg.classList.remove('current', 'done');
+        $('dijkstra-step').max = dijkstraRun.steps.length - 1;
+        renderDijkstra(0);
+    } else {
+        lastLeg = -1;
+        renderFlight();
+    }
+}
+
 function renderFlight() {
-    drawMap($('map'), cities, result.path, progress);
+    drawMap($('map'), cities, result.path, progress, { airports: dijkstraRun?.airports, flowerTail });
     const percent = Math.round(progress * 100);
     $('flight-progress').value = percent;
     $('percent').textContent = percent + '%';
@@ -122,21 +208,29 @@ function renderFlight() {
 function pause() {
     playing = false;
     cancelAnimationFrame(frame);
-    $('play-flight').textContent = progress === 1 ? '✓ Hoàn tất' : '▶ Tiếp tục';
-    $('play-flight').disabled = progress === 1;
+    const finished = progress === 1 && flowerTail >= blossomLifetime;
+    $('play-flight').textContent = finished ? '✓ Hoàn tất' : '▶ Tiếp tục';
+    $('play-flight').disabled = finished;
 }
 
 function animate(time) {
     if (!playing) return;
-    if (previousTime) progress = Math.min(1, progress + Math.min(time - previousTime, 100) / (2800 * (result.path.length - 1)));
+    if (previousTime) {
+        const count = result.path.length - 1;
+        const elapsed = Math.min(time - previousTime, 100) / 2800;
+        const legTime = progress * count + elapsed;
+        progress = Math.min(1, legTime / count);
+        // Sau khi hạ cánh, giữ bản đồ chạy tới khi hoa cuối cùng mờ hết.
+        flowerTail = Math.min(blossomLifetime, flowerTail + Math.max(0, legTime - count));
+    }
     previousTime = time;
     renderFlight();
-    if (progress < 1) frame = requestAnimationFrame(animate);
+    if (progress < 1 || flowerTail < blossomLifetime) frame = requestAnimationFrame(animate);
     else pause();
 }
 
 function play() {
-    if (playing || progress === 1) return;
+    if (playing || (progress === 1 && flowerTail >= blossomLifetime)) return;
     playing = true;
     previousTime = 0;
     $('play-flight').disabled = false;
@@ -148,18 +242,53 @@ function closeRoute() {
     if ($('route-view').hidden) return;
     pause();
     $('route-view').hidden = true;
+    if ($('expanded-route').open) $('expanded-route').close();
     document.querySelector('.hero-copy').hidden = false;
     document.querySelector('.hero-art').hidden = false;
 }
 
+function setupRouteExpansion() {
+    const view = $('route-view');
+    const home = view.parentElement;
+    const expanded = $('expanded-route');
+    const button = $('expand-route');
+
+    button.onclick = () => {
+        if (expanded.open) {
+            expanded.close();
+            return;
+        }
+        // Di chuyển chính khung đang chạy để giữ canvas, tiến độ và các nút điều khiển.
+        expanded.style.setProperty('--route-map-width', view.querySelector('.map-box').offsetWidth + 'px');
+        expanded.append(view);
+        button.setAttribute('aria-expanded', 'true');
+        button.setAttribute('aria-label', 'Thu nhỏ khung hành trình');
+        button.title = 'Thu nhỏ';
+        button.removeAttribute('aria-haspopup');
+        expanded.showModal();
+        button.focus({ preventScroll: true });
+    };
+    expanded.addEventListener('close', () => {
+        home.append(view);
+        button.setAttribute('aria-expanded', 'false');
+        button.setAttribute('aria-label', 'Phóng to khung hành trình');
+        button.title = 'Phóng to';
+        button.setAttribute('aria-haspopup', 'dialog');
+        if (!view.hidden) button.focus({ preventScroll: true });
+    });
+}
+
 function openRoute() {
-    if (!result || !result.path.length) return;
-    pause(); progress = 0; lastLeg = -1;
+    if (!result && !dijkstraRun) return;
+    progress = flowerTail = 0; lastLeg = -1;
+    pause();
     $('route-title').textContent = cities[startIndex].name + ' → ' + cities[endIndex].name;
-    $('route-summary').textContent = result.path.map(i => cities[i].airportCode).join('  →  ') + ' - ' + money(result.total);
-    $('detail-total').textContent = 'Tổng: ' + money(result.total);
+    $('route-summary').textContent = result ? result.path.map(i => cities[i].airportCode).join('  →  ') + ' - ' + money(result.total) :
+        'Không tìm thấy đường bay tới đích.';
+    $('route-details').hidden = !result;
+    if (result) $('detail-total').textContent = 'Tổng: ' + money(result.total);
     $('leg-list').replaceChildren();
-    result.legs.forEach((legInfo, k) => {
+    result?.legs.forEach((legInfo, k) => {
         const row = document.createElement('div');
         row.className = 'leg';
         row.innerHTML = '<div class="leg-index"></div><div><strong></strong><small></small></div><div class="arrow">✈</div><div><strong></strong><small></small></div><div class="leg-price"><strong></strong><small></small></div>';
@@ -173,7 +302,6 @@ function openRoute() {
         price.children[1].textContent = legInfo.airlineName || 'Ma trận nhập';
         $('leg-list').append(row);
     });
-    $('play-flight').disabled = false;
     document.querySelector('.hero-copy').hidden = true;
     document.querySelector('.hero-art').hidden = true;
     const view = $('route-view');
@@ -188,9 +316,8 @@ function openRoute() {
     }
     $('route-title').focus({ preventScroll: true });
     view.scrollIntoView({ block: 'nearest', behavior: reducedMotion ? 'instant' : 'smooth' });
-    renderFlight();
-    if (!reducedMotion) play();
-    else pause();
+    showRouteMode(!result);
+    if (result && !reducedMotion) play();
 }
 
 function renderMatrix(matrix, ticketAirlines) {
@@ -337,6 +464,22 @@ async function init() {
         };
         $('tear-ticket').onclick = () => setTicketTorn(!$('result-body').classList.contains('is-torn'));
         $('query').onsubmit = event => { event.preventDefault(); search(); };
+        setupRouteExpansion();
+        const dijkstraStep = $('dijkstra-step');
+        $('open-dijkstra').onclick = () => {
+            showRouteMode($('dijkstra-controls').hidden);
+            if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                const panel = $('flight-panel');
+                for (const animation of panel.getAnimations()) animation.cancel();
+                panel.animate([
+                    { opacity: .2, filter: 'blur(7px)', transform: 'translateY(5px)' },
+                    { opacity: 1, filter: 'blur(0)', transform: 'translateY(0)' }
+                ], { duration: 360, easing: 'ease-out' });
+            }
+        };
+        dijkstraStep.oninput = () => renderDijkstra(Number(dijkstraStep.value));
+        $('dijkstra-prev').onclick = () => renderDijkstra(Number(dijkstraStep.value) - 1);
+        $('dijkstra-next').onclick = () => renderDijkstra(Number(dijkstraStep.value) + 1);
         $('close-route').onclick = () => {
             closeRoute();
             $('find').focus();
@@ -344,11 +487,12 @@ async function init() {
         $('play-flight').onclick = () => playing ? pause() : play();
         $('flight-progress').oninput = event => {
             progress = Number(event.target.value) / 100;
+            flowerTail = progress === 1 ? blossomLifetime : 0;
             lastLeg = -1;
             pause();
             renderFlight();
         };
-        $('replay-flight').onclick = () => { pause(); progress = 0; lastLeg = -1; renderFlight(); play(); };
+        $('replay-flight').onclick = () => { pause(); progress = flowerTail = 0; lastLeg = -1; renderFlight(); play(); };
         const dialog = $('matrix-dialog');
         $('open-matrix').onclick = () => {
             updateWarehouseView();
@@ -426,4 +570,14 @@ async function init() {
         setStatus('error', error.message || 'Không khởi tạo được kho dữ liệu. Hãy chạy PathToYourHeart.exe.');
     }
 }
+$('go-home').addEventListener('click', event => {
+    event.preventDefault();
+    if (location.hash) {
+        const home = new URL(location.href);
+        home.hash = '';
+        history.replaceState(history.state, '', home);
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    location.reload();
+});
 init();
