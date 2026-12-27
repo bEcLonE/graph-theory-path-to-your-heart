@@ -6,7 +6,10 @@ Tìm giá bay thấp nhất bằng Dijkstra trên ma trận kề có trọng s�
 
 ## Mở website
 
-Giải nén toàn bộ bản ZIP và mở `Source/index.html` bằng trình duyệt. Có thể dùng VS Code Live Server nếu muốn. SheetJS và dữ liệu mẫu nằm trong dự án. Kho đã sửa được lưu trong localStorage của trình duyệt. Khả năng lưu khi mở tệp trực tiếp phụ thuộc vào trình duyệt, và kho ở địa chỉ Live Server là một kho lưu trữ riêng.
+- **Chạy bản Release:** Mở `Release/PathToYourHeart.html` bằng trình duyệt.
+- **Xem và sửa mã nguồn:** Mở `Source/index.html` trực tiếp hoặc bằng VS Code Live Server.
+
+Kho đã sửa được lưu trong localStorage. Khả năng lưu khi mở tệp trực tiếp phụ thuộc vào trình duyệt. Kho ở địa chỉ Live Server dùng vùng lưu trữ riêng.
 
 ## Quản lý kho dữ liệu
 
