@@ -6,8 +6,7 @@ Tìm giá bay thấp nhất bằng Dijkstra trên ma trận kề có trọng s�
 
 ## Mở website
 
-- **Chạy bản Release:** Mở `Release/PathToYourHeart.html` bằng trình duyệt.
-- **Xem và sửa mã nguồn:** Mở `Source/index.html` trực tiếp hoặc bằng VS Code Live Server.
+Mở `Source/index.html` trực tiếp trong trình duyệt hoặc bằng Live Server trong VS Code.
 
 Kho đã sửa được lưu trong localStorage. Khả năng lưu khi mở tệp trực tiếp phụ thuộc vào trình duyệt. Kho ở địa chỉ Live Server dùng vùng lưu trữ riêng.
 
