@@ -10,6 +10,12 @@ Mở `Source/index.html` trực tiếp trong trình duyệt hoặc bằng Live S
 
 Kho đã sửa được lưu trong localStorage. Khả năng lưu khi mở tệp trực tiếp phụ thuộc vào trình duyệt. Kho ở địa chỉ Live Server dùng vùng lưu trữ riêng.
 
+## Cấu trúc thư mục
+
+- [Document](Document/) chứa tài liệu và danh sách tệp cần bổ sung.
+- [Source](Source/) chứa mã nguồn website và kiểm thử.
+- [Release](Release/) chứa bản chạy đóng gói. Giải nén [PathToYourHeart.zip](Release/PathToYourHeart.zip) rồi mở index.html trong thư mục vừa giải nén.
+
 ## Quản lý kho dữ liệu
 
 Mở **Kho dữ liệu**, chọn hoặc kéo thả tệp Excel, xem số thành phố mới, hãng mới và chặng thay đổi rồi bấm **Xác nhận nhập**.
