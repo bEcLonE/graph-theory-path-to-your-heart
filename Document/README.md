@@ -1,9 +1,5 @@
 # Tài liệu đồ án
 
-- [Hướng dẫn sử dụng hiện tại](HUONG_DAN_SU_DUNG.md)
-- [Giải thích mã nguồn và câu hỏi bảo vệ](CODE_EXPLANATION.md)
-- [Báo cáo kết quả kiểm thử](TEST_REPORT_FULL.md)
-
 ## Tệp sẽ bổ sung
 
 | Tệp | Nội dung dự kiến |

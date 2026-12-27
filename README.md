@@ -12,7 +12,7 @@ Kho đã sửa được lưu trong localStorage. Khả năng lưu khi mở tệp
 
 ## Cấu trúc thư mục
 
-- [Document](Document/) chứa tài liệu và danh sách tệp cần bổ sung.
+- [Document](Document/) ghi danh sách tài liệu cần bổ sung.
 - [Source](Source/) chứa mã nguồn website và kiểm thử.
 - [Release](Release/) chứa bản chạy đóng gói. Giải nén [PathToYourHeart.zip](Release/PathToYourHeart.zip) rồi mở index.html trong thư mục vừa giải nén.
 
