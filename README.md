@@ -4,7 +4,9 @@ Server C++ tìm đường bay rẻ nhất bằng Dijkstra trên ma trận kề, 
 
 ## Chạy server local trên Windows
 
-**Từ bản Release:** Giải nén [PathToYourHeart.zip](Release/PathToYourHeart.zip) vào một thư mục có quyền ghi rồi chạy `PathToYourHeart.exe`. Giữ cửa sổ server mở khi dùng website.
+**Chạy trực tiếp từ repo:** Mở [Release/PathToYourHeart.exe](Release/PathToYourHeart.exe). Giữ thư mục Release và Source cùng cấp để server tìm được giao diện và dữ liệu.
+
+**Từ bản ZIP:** Giải nén [PathToYourHeart.zip](Release/PathToYourHeart.zip) vào một thư mục có quyền ghi rồi chạy `PathToYourHeart.exe`. Giữ cửa sổ server mở khi dùng website.
 
 **Từ mã nguồn:** Cài MinGW-w64 có `g++` hỗ trợ C++17. Mở PowerShell tại thư mục gốc và chạy:
 
