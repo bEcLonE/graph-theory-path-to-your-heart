@@ -173,7 +173,7 @@ static Json handleSearch(const AppState& state, const Json& body) {
         }
     }
     std::vector<DijkstraStep> steps;
-    DijkstraResult dr = dijkstra(state.graph.w, start, end, edgeCount < 30 ? &steps : nullptr);
+    DijkstraResult dr = dijkstra(state.graph.w, start, end, edgeCount <= 30 ? &steps : nullptr);
     Json res = Json::object();
     res["ok"] = true;
     res["reachable"] = dr.reachable();

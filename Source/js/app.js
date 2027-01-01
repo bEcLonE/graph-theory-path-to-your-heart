@@ -80,8 +80,8 @@ async function search(showSimulation = true) {
                 if (cost !== null || i === endIndex) dijkstraRun.airports.push(i);
             });
             $('open-dijkstra').hidden = false;
-        } else if (res.edgeCount >= 30) {
-            $('dijkstra-limit').textContent = 'Kho có ' + res.edgeCount + ' cạnh. Mô phỏng Dijkstra chỉ mở khi có dưới 30 cạnh.';
+        } else if (res.edgeCount > 30) {
+            $('dijkstra-limit').textContent = 'Kho có ' + res.edgeCount + ' cạnh. Mô phỏng Dijkstra hỗ trợ tối đa 30 cạnh.';
             $('dijkstra-limit').hidden = false;
         }
         if (!res.reachable || !res.path || res.path.length === 0) {
