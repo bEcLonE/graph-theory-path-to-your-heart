@@ -197,7 +197,7 @@ function renderFlight() {
         const legInfo = result.legs[leg];
         $('flight-status').textContent = progress === 1
             ? '♥ Đã đến ' + cities[result.path.at(-1)].name + '!'
-            : 'Chặng ' + (leg + 1) + '/' + count + ' - ' + legInfo.fromCode + ' → ' + legInfo.toCode + ' - ' + money(legInfo.price) + (legInfo.airlineName ? ' - ' + legInfo.airlineName : '');
+            : 'Chặng ' + (leg + 1) + '/' + count + ' - ' + legInfo.fromCode + ' → ' + legInfo.toCode + ' : ' + money(legInfo.price) + (legInfo.airlineName ? ' - ' + legInfo.airlineName : '');
         Array.from($('leg-list').children).forEach((el, i) => {
             el.classList.toggle('current', i === leg && progress < 1);
             el.classList.toggle('done', i < leg || progress === 1);
@@ -289,7 +289,7 @@ function openRoute() {
     progress = flowerTail = 0; lastLeg = -1;
     pause();
     $('route-title').textContent = cities[startIndex].name + ' → ' + cities[endIndex].name;
-    $('route-summary').textContent = result ? result.path.map(i => cities[i].airportCode).join('  →  ') + ' - ' + money(result.total) :
+    $('route-summary').textContent = result ? result.path.map(i => cities[i].airportCode).join(' → ') + ' : ' + money(result.total) :
         'Không tìm thấy đường bay tới đích.';
     $('route-details').hidden = !result;
     if (result) $('detail-total').textContent = 'Tổng: ' + money(result.total);
@@ -330,11 +330,7 @@ function renderMatrix(matrix, ticketAirlines) {
     const n = cities.length;
     const table = $('matrix');
     table.replaceChildren();
-    $('matrix-vertex-count').textContent = number(n);
-    $('matrix-size').textContent = number(n) + ' × ' + number(n);
-    $('matrix-edge-count').textContent = '0';
     if (!n) return;
-    let edges = 0;
     const head = table.createTHead().insertRow();
     for (const name of ['Từ ↓ / Đến →', ...cities.map(cityLabel)]) {
         const th = document.createElement('th'); th.scope = 'col'; th.textContent = name; head.append(th);
@@ -346,18 +342,13 @@ function renderMatrix(matrix, ticketAirlines) {
         for (let j = 0; j < n; j++) {
             const cell = row.insertCell();
             const w = matrix[i][j];
-            const hasFlight = Number.isFinite(w) && w >= 0;
-            cell.textContent = hasFlight ? number(w) : '∞';
-            if (!hasFlight) cell.className = 'unreachable';
+            cell.textContent = number(w);
+            if (w === null) cell.className = 'unreachable';
             else if (i === j) cell.className = 'diagonal';
-            else {
-                edges++;
-                cell.title = money(w) + ' - ' + (ticketAirlines[i]?.[j] || '');
-            }
+            else cell.title = money(w) + ' - ' + (ticketAirlines[i]?.[j] || '');
             if (result?.path.some((v, k) => v === i && result.path[k + 1] === j)) cell.classList.add('chosen');
         }
     }
-    $('matrix-edge-count').textContent = number(edges);
 }
 
 function cityLabel(city) {

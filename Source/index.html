@@ -167,7 +167,7 @@
         <dl class="warehouse-stats">
             <div><span aria-hidden="true">▥</span><dt>Thành phố</dt><dd id="warehouse-city-count"></dd></div>
             <div><span aria-hidden="true">✈</span><dt>Hãng hàng không</dt><dd id="warehouse-airline-count"></dd></div>
-            <div><span aria-hidden="true">⊞</span><dt>Ma trận kề có trọng số</dt><dd id="warehouse-matrix-size"></dd></div>
+            <div><span aria-hidden="true">⊞</span><dt>Ma trận kề</dt><dd id="warehouse-matrix-size"></dd></div>
         </dl>
         <section class="warehouse-airline-panel" aria-labelledby="airline-title">
             <h3 id="airline-title">Hãng hàng không hiện có</h3>
@@ -191,7 +191,7 @@
         </section>
         <div class="warehouse-tools">
             <a class="template-link" href="templates/DanhSachChuyenBay_Mau.xlsx" download><span aria-hidden="true">↓</span> Tải file Excel mẫu</a>
-            <button id="toggle-matrix" type="button" aria-controls="matrix-section" aria-expanded="false"><span aria-hidden="true">⊞</span> Xem ma trận kề có trọng số</button>
+            <button id="toggle-matrix" type="button" aria-controls="matrix-section" aria-expanded="false"><span aria-hidden="true">⊞</span> Xem ma trận kề</button>
         </div>
         <div class="warehouse-footer">
             <button id="restore-warehouse" type="button">
@@ -207,15 +207,7 @@
                 <h3 id="matrix-title">Ma trận kề có trọng số</h3>
                 <button id="back-warehouse" class="outline" type="button">Về kho dữ liệu</button>
             </div>
-            <div class="matrix-info">
-                <p>Biểu diễn chi phí chuyến bay trực tiếp thấp nhất giữa các thành phố</p>
-                <dl class="matrix-stats">
-                    <div><dt>Số đỉnh</dt><dd id="matrix-vertex-count"></dd></div>
-                    <div><dt>Số cạnh có hướng</dt><dd id="matrix-edge-count"></dd></div>
-                    <div><dt>Kích thước ma trận</dt><dd id="matrix-size"></dd></div>
-                </dl>
-                <p class="note">Đơn vị VNĐ. ∞ biểu thị không tồn tại chuyến bay trực tiếp. Đường chéo chính bằng 0. Hàng là điểm đi, cột là điểm đến. Ô hồng thuộc lộ trình vừa tìm.</p>
-            </div>
+            <p class="note">Hàng là điểm đi, cột là điểm đến. Giá tính bằng đồng, ∞ là không có đường bay. Ô hồng thuộc lộ trình vừa tìm.</p>
             <div class="table-wrap matrix-wrap" tabindex="0" aria-label="Bảng giá giữa các sân bay"><table id="matrix"></table></div>
         </section>
 </dialog>

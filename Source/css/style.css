@@ -452,13 +452,6 @@ select,#swap { background:#faf2eb; border-color:var(--border); }
 }
 .matrix-toolbar { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; }
 .matrix-toolbar h3 { font-size:1.1rem; }
-.matrix-info > p:first-child { margin:6px 0 8px; color:var(--muted); }
-.matrix-stats { display:flex; flex-wrap:wrap; gap:6px; margin:0; }
-.matrix-stats > div {
-    display:flex; align-items:baseline; gap:6px; padding:4px 8px;
-    border:1px solid var(--border); border-radius:var(--corner-radius); background:#faeaf1; font-size:.8rem;
-}
-.matrix-stats dd { margin:0; color:var(--rose); font-weight:700; font-variant-numeric:tabular-nums; }
 .matrix-wrap { min-width:0; min-height:0; width:100%; overflow:auto; overscroll-behavior:contain; }
 #matrix { width:max-content; min-width:100%; }
 @media (max-width:480px) { #matrix-section { padding-inline:12px; } }
