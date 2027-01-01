@@ -1,7 +1,7 @@
 #pragma once
 
-#include "graph.hpp"
-#include "json.hpp"
+#include "graph.h"
+#include "json.h"
 #include <filesystem>
 #include <fstream>
 #include <sstream>

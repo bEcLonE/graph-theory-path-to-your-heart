@@ -1,7 +1,7 @@
 #pragma once
 
-#include "dijkstra.hpp"
-#include "json.hpp"
+#include "dijkstra.h"
+#include "json.h"
 #include <cstdint>
 #include <optional>
 #include <string>

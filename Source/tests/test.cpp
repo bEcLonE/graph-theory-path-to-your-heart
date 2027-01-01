@@ -1,7 +1,7 @@
-#include "../cpp/dijkstra.hpp"
-#include "../cpp/excel_import.hpp"
-#include "../cpp/graph.hpp"
-#include "../cpp/warehouse.hpp"
+#include "../cpp/dijkstra.h"
+#include "../cpp/excel_import.h"
+#include "../cpp/graph.h"
+#include "../cpp/warehouse.h"
 
 #include <windows.h>
 #include <algorithm>

@@ -4,11 +4,11 @@
 #include <windows.h>
 #include <shellapi.h>
 
-#include "dijkstra.hpp"
-#include "excel_import.hpp"
-#include "graph.hpp"
-#include "json.hpp"
-#include "warehouse.hpp"
+#include "dijkstra.h"
+#include "excel_import.h"
+#include "graph.h"
+#include "json.h"
+#include "warehouse.h"
 
 #include <algorithm>
 #include <cctype>
