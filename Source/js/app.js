@@ -330,7 +330,11 @@ function renderMatrix(matrix, ticketAirlines) {
     const n = cities.length;
     const table = $('matrix');
     table.replaceChildren();
+    $('matrix-vertex-count').textContent = number(n);
+    $('matrix-size').textContent = number(n) + ' × ' + number(n);
+    $('matrix-edge-count').textContent = '0';
     if (!n) return;
+    let edges = 0;
     const head = table.createTHead().insertRow();
     for (const name of ['Từ ↓ / Đến →', ...cities.map(cityLabel)]) {
         const th = document.createElement('th'); th.scope = 'col'; th.textContent = name; head.append(th);
@@ -342,13 +346,18 @@ function renderMatrix(matrix, ticketAirlines) {
         for (let j = 0; j < n; j++) {
             const cell = row.insertCell();
             const w = matrix[i][j];
-            cell.textContent = number(w);
-            if (w === null) cell.className = 'unreachable';
+            const hasFlight = Number.isFinite(w) && w >= 0;
+            cell.textContent = hasFlight ? number(w) : '∞';
+            if (!hasFlight) cell.className = 'unreachable';
             else if (i === j) cell.className = 'diagonal';
-            else cell.title = money(w) + ' - ' + (ticketAirlines[i]?.[j] || '');
+            else {
+                edges++;
+                cell.title = money(w) + ' - ' + (ticketAirlines[i]?.[j] || '');
+            }
             if (result?.path.some((v, k) => v === i && result.path[k + 1] === j)) cell.classList.add('chosen');
         }
     }
+    $('matrix-edge-count').textContent = number(edges);
 }
 
 function cityLabel(city) {
