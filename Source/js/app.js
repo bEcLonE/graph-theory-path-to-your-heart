@@ -209,7 +209,8 @@ function pause() {
     playing = false;
     cancelAnimationFrame(frame);
     const finished = progress === 1 && flowerTail >= blossomLifetime;
-    $('play-flight').textContent = finished ? '✓ Hoàn tất' : '▶ Tiếp tục';
+    $('play-flight-icon').textContent = finished ? '✓' : '▶';
+    $('play-flight-label').textContent = finished ? 'Hoàn tất' : 'Tiếp tục';
     $('play-flight').disabled = finished;
 }
 
@@ -234,7 +235,8 @@ function play() {
     playing = true;
     previousTime = 0;
     $('play-flight').disabled = false;
-    $('play-flight').textContent = 'Ⅱ Tạm dừng';
+    $('play-flight-icon').textContent = 'Ⅱ';
+    $('play-flight-label').textContent = 'Tạm dừng';
     frame = requestAnimationFrame(animate);
 }
 

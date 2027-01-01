@@ -68,8 +68,8 @@
             <div class="map-legend dijkstra-legend" id="dijkstra-legend" hidden><span><i class="dot"></i> Đỉnh vừa chốt</span><span id="dijkstra-edge-legend"><i class="line"></i> Chặng vừa cập nhật</span><span id="dijkstra-path-legend" hidden><i class="line"></i> Đường đi tối ưu</span></div>
         </div>
         <div class="playback" id="flight-controls">
-            <button id="play-flight" class="primary compact" type="button">Ⅱ Tạm dừng</button>
-            <button id="replay-flight" class="outline" type="button">↻ Phát lại</button>
+            <button id="play-flight" class="primary compact icon-label" type="button"><span class="button-icon" id="play-flight-icon" aria-hidden="true">Ⅱ</span><span id="play-flight-label">Tạm dừng</span></button>
+            <button id="replay-flight" class="outline icon-label" type="button"><span class="button-icon" aria-hidden="true">↻</span>Phát lại</button>
             <input id="flight-progress" type="range" min="0" max="100" value="0" aria-label="Tiến độ chuyến bay">
             <span id="percent">0%</span>
         </div>
@@ -110,7 +110,7 @@
                     <div class="swap-row"><span></span><button id="swap" type="button" aria-label="Hoán đổi hai thành phố" title="Hoán đổi hai thành phố" disabled>⇅</button></div>
                     <label for="end">Điểm đến</label>
                     <div class="select-wrap"><span class="location-pin" aria-hidden="true">♥</span><select id="end" required disabled><option>Đang tải...</option></select></div>
-                    <button class="primary" id="find" type="submit" disabled><span aria-hidden="true">⌕</span> Tìm chuyến bay rẻ nhất</button>
+                    <button class="primary" id="find" type="submit" disabled><span class="search-icon" aria-hidden="true"></span>Tìm chuyến bay rẻ nhất</button>
                 </form>
                 <p class="note" id="dijkstra-limit" hidden></p>
             </section>
