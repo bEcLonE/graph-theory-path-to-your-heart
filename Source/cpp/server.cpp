@@ -23,7 +23,8 @@
 #include <unordered_map>
 #include <vector>
 
-namespace fs = std::filesystem;
+using namespace std;
+namespace fs = filesystem;
 
 struct AppState {
     fs::path sourceDir;
@@ -31,18 +32,18 @@ struct AppState {
     Warehouse defaultWarehouse;
     Warehouse currentWarehouse;
     Graph graph;
-    std::string storageMessage;
-    std::optional<ImportPreview> pendingImport;
-    std::mutex mtx;
+    string storageMessage;
+    optional<ImportPreview> pendingImport;
+    mutex mtx;
 };
 
-static std::string toLowerAscii(std::string s) {
-    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+static string toLowerAscii(string s) {
+    for (char& c : s) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
     return s;
 }
 
-static std::string getMimeType(const fs::path& p) {
-    std::string ext = toLowerAscii(p.extension().string());
+static string getMimeType(const fs::path& p) {
+    string ext = toLowerAscii(p.extension().string());
     if (ext == ".html" || ext == ".htm") return "text/html; charset=utf-8";
     if (ext == ".css") return "text/css; charset=utf-8";
     if (ext == ".js") return "application/javascript; charset=utf-8";
@@ -57,8 +58,8 @@ static std::string getMimeType(const fs::path& p) {
     return "application/octet-stream";
 }
 
-static std::string urlDecode(const std::string& s) {
-    std::string out;
+static string urlDecode(const string& s) {
+    string out;
     out.reserve(s.size());
     for (size_t i = 0; i < s.size(); ++i) {
         if (s[i] == '%' && i + 2 < s.size()) {
@@ -86,8 +87,8 @@ static Json buildStateJson(const AppState& state, bool includeStorageMsg = false
     const auto& g = state.graph;
     const int n = static_cast<int>(w.cities.size());
 
-    std::unordered_map<std::string, std::string> airlineNames;
-    std::unordered_map<std::string, std::set<std::string>> airportsByAirline;
+    unordered_map<string, string> airlineNames;
+    unordered_map<string, set<string>> airportsByAirline;
     for (const auto& a : w.airlines) {
         airlineNames[a.id] = a.name;
         airportsByAirline[a.id] = {};
@@ -108,7 +109,7 @@ static Json buildStateJson(const AppState& state, bool includeStorageMsg = false
     for (const auto& a : w.airlines) {
         Json aj = a.toJson();
         aj["activeCityCount"] = static_cast<int64_t>(airportsByAirline[a.id].size());
-        airlinesArr.push_back(std::move(aj));
+        airlinesArr.push_back(move(aj));
     }
 
     Json matrixArr = Json::array();
@@ -122,7 +123,7 @@ static Json buildStateJson(const AppState& state, bool includeStorageMsg = false
                 rowA.push_back(Json(""));
             } else {
                 rowW.push_back(Json(g.w[i][j]));
-                std::string aName;
+                string aName;
                 if (g.ticket[i][j].has_value()) {
                     auto it = airlineNames.find(g.ticket[i][j]->airlineId);
                     if (it != airlineNames.end()) aName = it->second;
@@ -130,15 +131,15 @@ static Json buildStateJson(const AppState& state, bool includeStorageMsg = false
                 rowA.push_back(Json(aName));
             }
         }
-        matrixArr.push_back(std::move(rowW));
-        ticketAirlinesArr.push_back(std::move(rowA));
+        matrixArr.push_back(move(rowW));
+        ticketAirlinesArr.push_back(move(rowA));
     }
 
     Json res = Json::object();
-    res["cities"] = std::move(citiesArr);
-    res["airlines"] = std::move(airlinesArr);
-    res["matrix"] = std::move(matrixArr);
-    res["ticketAirlines"] = std::move(ticketAirlinesArr);
+    res["cities"] = move(citiesArr);
+    res["airlines"] = move(airlinesArr);
+    res["matrix"] = move(matrixArr);
+    res["ticketAirlines"] = move(ticketAirlinesArr);
     if (includeStorageMsg && !state.storageMessage.empty()) {
         res["storageMessage"] = state.storageMessage;
     } else {
@@ -172,7 +173,7 @@ static Json handleSearch(const AppState& state, const Json& body) {
             if (from != to && state.graph.w[from][to] < INF_COST) ++edgeCount;
         }
     }
-    std::vector<DijkstraStep> steps;
+    vector<DijkstraStep> steps;
     DijkstraResult dr = dijkstra(state.graph.w, start, end, edgeCount <= 30 ? &steps : nullptr);
     Json res = Json::object();
     res["ok"] = true;
@@ -191,12 +192,12 @@ static Json handleSearch(const AppState& state, const Json& body) {
             }
             Json row = Json::object();
             row["selected"] = step.selected;
-            row["distances"] = std::move(distances);
-            row["predecessors"] = std::move(predecessors);
-            row["visited"] = std::move(visited);
-            trace.push_back(std::move(row));
+            row["distances"] = move(distances);
+            row["predecessors"] = move(predecessors);
+            row["visited"] = move(visited);
+            trace.push_back(move(row));
         }
-        res["steps"] = std::move(trace);
+        res["steps"] = move(trace);
     }
 
     if (!dr.reachable()) {
@@ -204,14 +205,14 @@ static Json handleSearch(const AppState& state, const Json& body) {
         return res;
     }
 
-    std::unordered_map<std::string, std::string> airlineNames;
+    unordered_map<string, string> airlineNames;
     for (const auto& a : state.currentWarehouse.airlines) {
         airlineNames[a.id] = a.name;
     }
 
     Json pathArr = Json::array();
     for (int idx : dr.path) pathArr.push_back(Json(idx));
-    res["path"] = std::move(pathArr);
+    res["path"] = move(pathArr);
     res["total"] = dr.total;
 
     int64_t direct = state.graph.w[start][end];
@@ -233,7 +234,7 @@ static Json handleSearch(const AppState& state, const Json& body) {
         int j = dr.path[k + 1];
         const auto& fromCity = state.currentWarehouse.cities[i];
         const auto& toCity = state.currentWarehouse.cities[j];
-        std::string aName = "Ma trận nhập";
+        string aName = "Ma trận nhập";
         if (state.graph.ticket[i][j].has_value()) {
             auto it = airlineNames.find(state.graph.ticket[i][j]->airlineId);
             if (it != airlineNames.end() && !it->second.empty()) {
@@ -249,13 +250,13 @@ static Json handleSearch(const AppState& state, const Json& body) {
         leg["toName"] = toCity.name;
         leg["price"] = state.graph.w[i][j];
         leg["airlineName"] = aName;
-        legsArr.push_back(std::move(leg));
+        legsArr.push_back(move(leg));
     }
-    res["legs"] = std::move(legsArr);
+    res["legs"] = move(legsArr);
     return res;
 }
 
-static void sendAll(SOCKET sock, const std::string& data) {
+static void sendAll(SOCKET sock, const string& data) {
     size_t sent = 0;
     while (sent < data.size()) {
         int n = send(sock, data.data() + sent, static_cast<int>(data.size() - sent), 0);
@@ -264,9 +265,9 @@ static void sendAll(SOCKET sock, const std::string& data) {
     }
 }
 
-static void sendResponse(SOCKET sock, int status, const std::string& statusText,
-                         const std::string& contentType, const std::string& body) {
-    std::ostringstream hdr;
+static void sendResponse(SOCKET sock, int status, const string& statusText,
+                         const string& contentType, const string& body) {
+    ostringstream hdr;
     hdr << "HTTP/1.1 " << status << " " << statusText << "\r\n"
         << "Content-Type: " << contentType << "\r\n"
         << "Content-Length: " << body.size() << "\r\n"
@@ -276,48 +277,48 @@ static void sendResponse(SOCKET sock, int status, const std::string& statusText,
     sendAll(sock, body);
 }
 
-static void sendJson(SOCKET sock, int status, const std::string& statusText, const Json& j) {
+static void sendJson(SOCKET sock, int status, const string& statusText, const Json& j) {
     sendResponse(sock, status, statusText, "application/json; charset=utf-8", j.dump());
 }
 
 static void handleClient(SOCKET clientSock, AppState& state) {
-    std::string raw;
+    string raw;
     raw.reserve(8192);
     char buf[8192];
-    size_t headerEnd = std::string::npos;
+    size_t headerEnd = string::npos;
 
-    while ((headerEnd = raw.find("\r\n\r\n")) == std::string::npos) {
+    while ((headerEnd = raw.find("\r\n\r\n")) == string::npos) {
         int n = recv(clientSock, buf, sizeof(buf), 0);
         if (n <= 0) {
             closesocket(clientSock);
             return;
         }
         raw.append(buf, static_cast<size_t>(n));
-        if (raw.size() > 65536 && headerEnd == std::string::npos) {
+        if (raw.size() > 65536 && headerEnd == string::npos) {
             sendResponse(clientSock, 431, "Request Header Fields Too Large", "text/plain", "Header too large");
             closesocket(clientSock);
             return;
         }
     }
 
-    std::string headerBlock = raw.substr(0, headerEnd);
-    std::string body = raw.substr(headerEnd + 4);
+    string headerBlock = raw.substr(0, headerEnd);
+    string body = raw.substr(headerEnd + 4);
 
-    std::istringstream hStream(headerBlock);
-    std::string method, target, version;
+    istringstream hStream(headerBlock);
+    string method, target, version;
     hStream >> method >> target >> version;
 
     size_t contentLength = 0;
-    std::string line;
-    std::getline(hStream, line);
-    while (std::getline(hStream, line)) {
+    string line;
+    getline(hStream, line);
+    while (getline(hStream, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
         size_t colon = line.find(':');
-        if (colon != std::string::npos) {
-            std::string key = toLowerAscii(line.substr(0, colon));
+        if (colon != string::npos) {
+            string key = toLowerAscii(line.substr(0, colon));
             if (key == "content-length") {
                 try {
-                    contentLength = static_cast<size_t>(std::stoull(line.substr(colon + 1)));
+                    contentLength = static_cast<size_t>(stoull(line.substr(colon + 1)));
                 } catch (...) {
                     contentLength = 0;
                 }
@@ -335,49 +336,49 @@ static void handleClient(SOCKET clientSock, AppState& state) {
     }
 
     size_t qPos = target.find('?');
-    std::string path = urlDecode(qPos == std::string::npos ? target : target.substr(0, qPos));
+    string path = urlDecode(qPos == string::npos ? target : target.substr(0, qPos));
 
     try {
         if (method == "GET" && path == "/api/state") {
-            std::lock_guard<std::mutex> lock(state.mtx);
+            lock_guard<mutex> lock(state.mtx);
             sendJson(clientSock, 200, "OK", buildStateJson(state, true));
         } else if (method == "POST" && path == "/api/search") {
             Json req = Json::parse(body);
-            std::lock_guard<std::mutex> lock(state.mtx);
+            lock_guard<mutex> lock(state.mtx);
             Json res = handleSearch(state, req);
             sendJson(clientSock, res["ok"].asBool(true) ? 200 : 400, res["ok"].asBool(true) ? "OK" : "Bad Request", res);
         } else if (method == "POST" && path == "/api/warehouse/preview-import") {
             Json req = Json::parse(body);
-            std::vector<SheetData> sheets;
+            vector<SheetData> sheets;
             for (const auto& s : req["sheets"].asArray()) {
                 SheetData sd;
                 sd.name = s["name"].asString();
                 for (const auto& r : s["rows"].asArray()) {
                     sd.rows.push_back(r.asArray());
                 }
-                sheets.push_back(std::move(sd));
+                sheets.push_back(move(sd));
             }
-            std::lock_guard<std::mutex> lock(state.mtx);
+            lock_guard<mutex> lock(state.mtx);
             ImportPreview preview = previewExcelSheets(sheets, state.currentWarehouse);
             Json res = Json::object();
             res["ok"] = true;
             res["newCities"] = preview.newCities;
             res["newAirlines"] = preview.newAirlines;
             res["updatedFlights"] = preview.updatedFlights;
-            state.pendingImport = std::move(preview);
+            state.pendingImport = move(preview);
             sendJson(clientSock, 200, "OK", res);
         } else if (method == "POST" && path == "/api/warehouse/commit-import") {
-            std::lock_guard<std::mutex> lock(state.mtx);
+            lock_guard<mutex> lock(state.mtx);
             if (!state.pendingImport.has_value()) {
                 Json err = Json::object();
                 err["ok"] = false;
                 err["error"] = "Không có dữ liệu chờ nhập.";
                 sendJson(clientSock, 400, "Bad Request", err);
             } else {
-                Warehouse next = std::move(state.pendingImport->warehouse);
+                Warehouse next = move(state.pendingImport->warehouse);
                 state.pendingImport.reset();
                 saveWarehouse(state.dataDir, next);
-                state.currentWarehouse = std::move(next);
+                state.currentWarehouse = move(next);
                 state.graph = buildGraph(state.currentWarehouse.cities, state.currentWarehouse.flights);
                 state.storageMessage.clear();
                 Json res = buildStateJson(state);
@@ -385,13 +386,13 @@ static void handleClient(SOCKET clientSock, AppState& state) {
                 sendJson(clientSock, 200, "OK", res);
             }
         } else if (method == "POST" && path == "/api/warehouse/cancel-import") {
-            std::lock_guard<std::mutex> lock(state.mtx);
+            lock_guard<mutex> lock(state.mtx);
             state.pendingImport.reset();
             Json res = Json::object();
             res["ok"] = true;
             sendJson(clientSock, 200, "OK", res);
         } else if (method == "POST" && path == "/api/warehouse/restore") {
-            std::lock_guard<std::mutex> lock(state.mtx);
+            lock_guard<mutex> lock(state.mtx);
             state.pendingImport.reset();
             saveWarehouse(state.dataDir, state.defaultWarehouse);
             state.currentWarehouse = state.defaultWarehouse;
@@ -401,11 +402,11 @@ static void handleClient(SOCKET clientSock, AppState& state) {
             res["ok"] = true;
             sendJson(clientSock, 200, "OK", res);
         } else if (method == "POST" && path == "/api/warehouse/clear") {
-            std::lock_guard<std::mutex> lock(state.mtx);
+            lock_guard<mutex> lock(state.mtx);
             state.pendingImport.reset();
             Warehouse emptyW;
             saveWarehouse(state.dataDir, emptyW);
-            state.currentWarehouse = std::move(emptyW);
+            state.currentWarehouse = move(emptyW);
             state.graph = buildGraph(state.currentWarehouse.cities, state.currentWarehouse.flights);
             state.storageMessage.clear();
             Json res = buildStateJson(state);
@@ -417,21 +418,21 @@ static void handleClient(SOCKET clientSock, AppState& state) {
             fs::path rel(path);
             fs::path full = fs::weakly_canonical(state.sourceDir / rel);
             fs::path base = fs::weakly_canonical(state.sourceDir);
-            std::string fullStr = full.string();
-            std::string baseStr = base.string();
+            string fullStr = full.string();
+            string baseStr = base.string();
             if (fullStr.rfind(baseStr, 0) != 0 || !fs::is_regular_file(full)) {
                 sendResponse(clientSock, 404, "Not Found", "text/plain; charset=utf-8", "Not Found");
             } else {
-                std::string content = readTextFile(full);
+                string content = readTextFile(full);
                 sendResponse(clientSock, 200, "OK", getMimeType(full), content);
             }
         } else {
             sendResponse(clientSock, 405, "Method Not Allowed", "text/plain", "Method Not Allowed");
         }
-    } catch (const std::exception& ex) {
+    } catch (const exception& ex) {
         Json err = Json::object();
         err["ok"] = false;
-        err["error"] = std::string(ex.what());
+        err["error"] = string(ex.what());
         sendJson(clientSock, 400, "Bad Request", err);
     }
 
@@ -439,7 +440,7 @@ static void handleClient(SOCKET clientSock, AppState& state) {
 }
 
 static fs::path findSourceDir(const char* argv0) {
-    std::vector<fs::path> candidates;
+    vector<fs::path> candidates;
     candidates.push_back(fs::current_path());
     candidates.push_back(fs::current_path() / "Source");
     if (argv0) {
@@ -456,7 +457,7 @@ static fs::path findSourceDir(const char* argv0) {
             return fs::weakly_canonical(dir);
         }
     }
-    throw std::runtime_error("Không tìm thấy thư mục Source chứa index.html và data/cities.json.");
+    throw runtime_error("Không tìm thấy thư mục Source chứa index.html và data/cities.json.");
 }
 
 int main(int argc, char* argv[]) {
@@ -464,9 +465,9 @@ int main(int argc, char* argv[]) {
     bool autoOpen = true;
     int preferredPort = 8080;
     for (int i = 1; i < argc; ++i) {
-        std::string arg = argv[i];
+        string arg = argv[i];
         if (arg == "--no-open") autoOpen = false;
-        else if (arg == "--port" && i + 1 < argc) preferredPort = std::stoi(argv[++i]);
+        else if (arg == "--port" && i + 1 < argc) preferredPort = stoi(argv[++i]);
     }
 
     AppState state;
@@ -476,20 +477,20 @@ int main(int argc, char* argv[]) {
         state.defaultWarehouse = loadDefaultWarehouse(state.dataDir);
         state.currentWarehouse = loadSavedWarehouse(state.dataDir, state.defaultWarehouse, state.storageMessage);
         state.graph = buildGraph(state.currentWarehouse.cities, state.currentWarehouse.flights);
-    } catch (const std::exception& ex) {
-        std::cerr << "Lỗi khởi tạo: " << ex.what() << "\n";
+    } catch (const exception& ex) {
+        cerr << "Lỗi khởi tạo: " << ex.what() << "\n";
         return 1;
     }
 
     WSADATA wsa;
     if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
-        std::cerr << "WSAStartup thất bại.\n";
+        cerr << "WSAStartup thất bại.\n";
         return 1;
     }
 
     SOCKET listenSock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (listenSock == INVALID_SOCKET) {
-        std::cerr << "Không tạo được socket.\n";
+        cerr << "Không tạo được socket.\n";
         WSACleanup();
         return 1;
     }
@@ -510,16 +511,16 @@ int main(int argc, char* argv[]) {
     }
 
     if (boundPort < 0 || listen(listenSock, SOMAXCONN) != 0) {
-        std::cerr << "Không mở được cổng HTTP.\n";
+        cerr << "Không mở được cổng HTTP.\n";
         closesocket(listenSock);
         WSACleanup();
         return 1;
     }
 
-    std::string url = "http://127.0.0.1:" + std::to_string(boundPort);
-    std::cout << "PathToYourHeart C++ Server đang chạy tại: " << url << "\n";
-    std::cout << "Thư mục nguồn: " << state.sourceDir.string() << "\n";
-    std::cout << "Nhấn Ctrl+C để dừng server.\n";
+    string url = "http://127.0.0.1:" + to_string(boundPort);
+    cout << "PathToYourHeart C++ Server đang chạy tại: " << url << "\n";
+    cout << "Thư mục nguồn: " << state.sourceDir.string() << "\n";
+    cout << "Nhấn Ctrl+C để dừng server.\n";
 
     if (autoOpen) {
         ShellExecuteA(nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
@@ -528,7 +529,7 @@ int main(int argc, char* argv[]) {
     while (true) {
         SOCKET client = accept(listenSock, nullptr, nullptr);
         if (client == INVALID_SOCKET) continue;
-        std::thread([client, &state]() {
+        thread([client, &state]() {
             handleClient(client, state);
         }).detach();
     }
