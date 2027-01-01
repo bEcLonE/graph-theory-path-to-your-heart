@@ -268,6 +268,7 @@ select,#swap { background:#faf2eb; border-color:var(--border); }
 #find { margin-top:11px; }
 .result-status { padding:12px 14px; border:1px solid var(--border); border-radius:var(--corner-radius); color:var(--muted); }
 .result[data-state=error] .result-status { color:#962746; }
+.result[data-state=success] { margin-block-start:6px; }
 .result[data-state=success] .result-status {
     position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); padding:0; border:0;
 }
